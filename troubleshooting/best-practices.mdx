@@ -1,0 +1,178 @@
+---
+title: "Best Practices for SnapServe Voice Agents"
+sidebarTitle: "Best Practices"
+description: "Optimize your SnapServe voice agents for low latency, high accuracy, and reliable production performance. Covers prompts, providers, and call configuration."
+---
+
+These best practices help you get production-quality performance from your SnapServe voice agents. Whether you're tuning your first agent or hardening a live deployment, this guide covers the areas that matter most: system prompt design, provider selection, latency optimization, and call reliability.
+
+---
+
+## System Prompt Design
+
+Your system prompt is the single most important lever for agent quality. The tips below help you write prompts that perform well under real-time call conditions.
+
+<AccordionGroup>
+  <Accordion title="Keep prompts focused and concise">
+    The LLM processes your system prompt on every turn during a live call, so prompt length directly affects response latency. Front-load your most critical instructions — the agent's name, role, and primary goal — and cut anything that isn't essential to call behavior.
+
+    **Guidelines:**
+    - Aim for **under 500 words** for best performance
+    - Avoid walls of text or nested bullet lists
+    - Remove redundant instructions; the model doesn't need the same rule stated three ways
+    - Use short, declarative sentences: *"Do not discuss pricing. Transfer to sales instead."*
+
+    Prompts over 1,000 words measurably increase LLM first-token latency. If your prompt is growing, consider moving knowledge to your **Knowledge Base** and referencing it via Retrieval-Augmented Generation (RAG) instead.
+  </Accordion>
+
+  <Accordion title="Define a clear persona and goal">
+    Your agent should know exactly who it is, what success looks like for each call, and how to handle edge cases. Ambiguity in the prompt leads to inconsistent agent behavior.
+
+    **Include all of the following in every prompt:**
+
+    | Field | Example |
+    |---|---|
+    | Name | "Your name is Aria." |
+    | Role | "You are a customer support agent." |
+    | Company | "You work for Acme Corp." |
+    | Primary goal | "Your goal is to resolve billing inquiries." |
+    | Escalation path | "If the user wants to speak to a human, transfer to the support queue." |
+    | Cancellation handling | "If the user wants to cancel their subscription, offer a 20% discount before proceeding." |
+
+    A well-defined persona reduces hallucination and makes the agent's behavior predictable across thousands of calls.
+  </Accordion>
+
+  <Accordion title="Use explicit end-call instructions">
+    Relying solely on `endCallPhrases` is not enough. You should **also** describe end-call logic in your system prompt so the LLM understands the intent behind those phrases.
+
+    **Recommended pattern:**
+
+    ```
+    When the user confirms they are done and have no further questions,
+    say: "It was great speaking with you. Have a wonderful day!"
+    Then end the call.
+    ```
+
+    Configure this alongside `endCallPhrases` in your agent settings:
+
+    ```json
+    "endCallPhrases": ["goodbye", "that's all I needed", "thank you bye"]
+    ```
+
+    Using both layers ensures the agent ends calls cleanly regardless of whether the user triggers a phrase or the LLM detects a natural conclusion.
+  </Accordion>
+
+  <Accordion title="Test with dynamic variables">
+    SnapServe supports dynamic variables in system prompts — such as `{agent_name}`, `{caller_number}`, and `{date}` — that are resolved at call-start. Always verify these resolve correctly **before going live**.
+
+    **Pre-launch variable checklist:**
+    - Make a test Webcall and confirm `{agent_name}` appears correctly in the agent's self-introduction
+    - Check `{date}` formatting matches your locale expectations
+    - Verify `{caller_number}` is passed correctly when calling from a real phone
+
+    A broken variable renders as a raw placeholder string (e.g., `{date}`) in the caller's audio — an immediately noticeable quality issue.
+  </Accordion>
+
+  <Accordion title="Grounding and accuracy">
+    If your agent should only answer from its knowledge base and not hallucinate responses, you must explicitly instruct it to stay within its knowledge boundaries.
+
+    **Add this instruction to every knowledge-base-backed agent:**
+
+    ```
+    Only answer questions about topics covered in your knowledge base.
+    If a question is outside your knowledge, say:
+    "I don't have information on that topic. Is there anything else I can help you with?"
+    Do not guess, infer, or make up information.
+    ```
+
+    Combine this with a well-structured knowledge base — documents with clear headings and concise answers outperform long prose articles for RAG retrieval.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Provider Selection for Low Latency
+
+Choosing the right ASR + LLM + TTS stack is the fastest way to improve perceived call quality. The table below shows recommended combinations for common use cases.
+
+| Use Case | ASR | LLM | TTS |
+|---|---|---|---|
+| **Best overall latency** | Deepgram Nova-2 | GPT-4o Mini | Cartesia Sonic 3.5 |
+| **Best for Indic languages** | Sarvam Saarika v2.5 | Sarvam 30B | Sarvam Bulbul |
+| **Best quality English** | Azure Neural | GPT-4o | ElevenLabs |
+
+<Tip>
+  Cartesia Sonic 3.5 has the lowest TTS first-chunk latency of any supported provider — the first word of audio begins playing before synthesis is complete. Use it whenever latency is your top priority.
+</Tip>
+
+---
+
+## ASR Optimization
+
+Your Automatic Speech Recognition (ASR) configuration directly affects transcription accuracy. Poor ASR accuracy causes the LLM to respond to incorrect input — no amount of prompt tuning can fix that.
+
+**Key settings to tune:**
+
+- **Keyterms** — Add domain-specific vocabulary (product names, technical terms, abbreviations) to the `keyterms` list. This significantly improves transcription accuracy for words the ASR model may not recognize from general training data.
+
+- **Background denoising** — Enable `backgroundDenoising: true` for call center environments, noisy offices, or mobile callers. It adds minimal latency but substantially reduces transcription errors caused by ambient noise.
+
+- **Confidence threshold** — Set `confidenceThreshold` to `0.40` (the default) for most deployments. Lower it to `0.30` for heavily accented speech or dialects where the ASR model naturally scores lower — this allows more utterances to be processed rather than discarded.
+
+- **Smart endpointing** — Controls how the ASR decides the user has finished speaking:
+  - Use `smart_endpointing: aggressive` for fast speakers or high-energy call center environments
+  - Use `smart_endpointing: basic` for slower, more deliberate speakers (e.g., elderly callers or technical support scenarios)
+
+---
+
+## Reducing Latency
+
+End-to-end call latency is the sum of ASR processing time + LLM first-token time + TTS first-chunk time + network round trips. Each layer can be optimized independently.
+
+- **Co-locate with your LLM provider** — Deploy your SnapServe workspace in the same region as your LLM provider. For example, if you use OpenAI, select US East for both SnapServe and your OpenAI endpoint. Cross-region traffic adds 50–150ms per turn.
+
+- **Keep system prompts short** — Prompts over 1,000 words increase LLM first-token latency. Every token in your prompt must be processed before the model generates its first output token.
+
+- **Use `greetingMessage` to eliminate first-turn latency** — The `greetingMessage` field lets you pre-set the agent's opening utterance. It plays immediately when the call connects — no LLM call required. This removes the most noticeable latency moment in any call.
+
+  ```json
+  "greetingMessage": "Hi, this is Aria from Acme Support. How can I help you today?"
+  ```
+
+- **TTS streaming is on by default** — SnapServe streams TTS audio as it is synthesized, so the first word plays before the full sentence is complete. Do not disable this setting unless you have a specific reason to wait for the complete audio buffer.
+
+---
+
+## Wallet and Billing
+
+Keeping your wallet funded and monitored prevents unexpected service interruptions.
+
+- **Enable autopay** — Go to **Settings → Wallet** and enable autopay with a minimum balance threshold. This ensures your wallet auto-refills before calls start failing.
+- **Set a low-balance alert** — Configure an alert at a balance level that gives you at least 24 hours of buffer based on your typical daily call volume.
+- **Monitor usage** — Check **Analytics → Usage** to track per-agent minute consumption and cost trends. Spikes in usage are visible here before they impact your wallet.
+- **Minimize test call costs** — Test calls count toward billing. When running integration tests or confirming a config change, say `"stop"` or your configured `endCallPhrase` immediately after the agent greets you to keep test calls under 30 seconds (flat rate of $0.015).
+
+---
+
+## Production Checklist
+
+Before routing live callers to any agent, verify every item below:
+
+- ✅ Provider API keys added and connection tested in **Settings → Providers**
+- ✅ Agent tested end-to-end using the **Webcall widget** before going live
+- ✅ Wallet funded with autopay enabled
+- ✅ Telephony webhook URL configured correctly in your provider console (Twilio, Exotel, etc.)
+- ✅ Disposition schema defined and tested (if using post-call tagging)
+- ✅ Post-call webhook endpoint configured and HMAC signature verification implemented
+- ✅ `maxDuration` set on the agent to prevent runaway calls
+- ✅ `endCallPhrases` defined and tested
+- ✅ Silence timeout and `inactivityMessage` configured
+- ✅ Dynamic variables (e.g., `{agent_name}`, `{date}`) verified in a test call
+
+<Warning>
+  Always set `maxDuration` on every agent. Without it, a caller who stays on the line indefinitely will continue consuming credits until the call is manually terminated or the wallet is exhausted.
+</Warning>
+
+<Tip>
+  Use the **Analytics** dashboard to monitor per-agent STT, LLM, and TTS average latencies over time. If STT latency spikes unexpectedly, check your ASR provider's status page — provider-side degradation is a common cause of sudden quality drops.
+</Tip>

@@ -1,0 +1,142 @@
+---
+title: "Authenticate API Requests to SnapServe AI"
+sidebarTitle: "Authentication"
+description: "SnapServe AI uses Bearer token authentication. Get your API key from the dashboard and include it in every request header."
+---
+
+SnapServe AI uses **Bearer token authentication** for all REST API requests. Every endpoint requires you to include your API key in the `Authorization` header using the format below — no OAuth flows, no session cookies, just a single header.
+
+```
+Authorization: Bearer YOUR_API_KEY
+```
+
+All requests must be made over **HTTPS**. Plain HTTP requests are rejected.
+
+---
+
+## Getting Your API Key
+
+1. Sign in to [app.snapserve.ai](https://app.snapserve.ai).
+2. Go to **Settings → Account**.
+3. Scroll to the **API Access** section — your key is displayed there.
+4. Click the copy icon to copy it to your clipboard.
+
+If your key has been compromised or you want to rotate it for security hygiene, click **Regenerate** (or send a `POST` to `/api/account/regenerate-api-key`).
+
+<Warning>
+  **Regenerating your key immediately invalidates the old one.** Any service, script, or integration still using the old key will begin receiving `401 Unauthorized` errors. Update all consumers before you regenerate, or be prepared to update them immediately afterward.
+</Warning>
+
+---
+
+## Making Authenticated Requests
+
+Include the `Authorization` header on every request. Here is an example that lists all agents in your account:
+
+<CodeGroup>
+
+```bash cURL
+curl https://api.snapserve.ai/api/agents \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const res = await fetch('https://api.snapserve.ai/api/agents', {
+  headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+});
+const { agents } = await res.json();
+```
+
+```python Python
+import httpx
+
+client = httpx.Client(headers={'Authorization': 'Bearer YOUR_API_KEY'})
+agents = client.get('https://api.snapserve.ai/api/agents').json()
+```
+
+</CodeGroup>
+
+---
+
+## Base URL
+
+All SnapServe AI REST endpoints are relative to the following base URL:
+
+```
+https://api.snapserve.ai/api
+```
+
+For example, the agents list endpoint is:
+
+```
+GET https://api.snapserve.ai/api/agents
+```
+
+---
+
+## Authentication Errors
+
+When a request fails due to an authentication or authorization problem, SnapServe AI returns one of the following HTTP status codes:
+
+| Status Code | Meaning | How to Fix |
+|-------------|---------|------------|
+| **401 Unauthorized** | API key is missing or invalid | Verify the header is formatted exactly as `Authorization: Bearer <key>` with no extra spaces or characters |
+| **403 Forbidden** | Key is valid but lacks permission for this resource | Check that your account plan includes access to this endpoint, or contact support |
+| **429 Too Many Requests** | Rate limit exceeded | Back off and retry using exponential backoff; check the `Retry-After` response header for the wait time |
+
+All error responses include a JSON body with a `message` field describing the problem:
+
+```json
+{
+  "error": "Unauthorized",
+  "message": "Invalid or missing API key"
+}
+```
+
+---
+
+## Rotating Your API Key
+
+Send a `POST` request (no body required) to rotate your key. The response contains your new key — store it immediately, as it will not be shown again.
+
+```bash cURL
+curl -X POST https://api.snapserve.ai/api/account/regenerate-api-key \
+  -H "Authorization: Bearer YOUR_CURRENT_API_KEY"
+```
+
+Example response:
+
+```json
+{
+  "apiKey": "sk_live_newKeyValue..."
+}
+```
+
+Update every environment that uses the old key before making this call, or immediately after.
+
+---
+
+## Security Best Practices
+
+<Warning>
+  **Never commit API keys to version control.** Even in private repositories, exposed keys are a serious security risk. Use environment variables instead:
+
+  ```bash
+  export SNAPSERVE_API_KEY=your_key_here
+  ```
+
+  Then reference the variable in your code:
+
+  ```javascript
+  const apiKey = process.env.SNAPSERVE_API_KEY;
+  ```
+
+  ```python
+  import os
+  api_key = os.environ["SNAPSERVE_API_KEY"]
+  ```
+</Warning>
+
+<Tip>
+  Keep a reference to all available API endpoints — including required headers, request bodies, and response schemas — in the **API Reference** tab. Every endpoint is documented with live examples you can run directly from the browser.
+</Tip>

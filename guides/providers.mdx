@@ -1,0 +1,203 @@
+---
+title: "Connect ASR, LLM, TTS, and Telephony Providers"
+sidebarTitle: "Providers"
+description: "Add your ASR, LLM, TTS, and telephony provider API keys to SnapServe. All keys are encrypted at rest with AES-256-GCM."
+---
+
+SnapServe uses a **Bring Your Own Key (BYOK)** model. You add your provider API keys once — SnapServe handles all real-time orchestration. You pay your providers directly under your existing contracts, and SnapServe charges only its orchestration fee on top. This means you keep full control over your provider relationships, spend caps, and model choices.
+
+<Note>
+  SnapServe encrypts all provider keys using AES-256-GCM before storing them. Keys are decrypted in memory only during active call processing. Only the last 4 characters of each key are ever displayed in the UI.
+</Note>
+
+---
+
+## Adding a Provider
+
+<Steps>
+  <Step title="Open the Providers settings">
+    Navigate to **Settings → Providers** in the left sidebar.
+  </Step>
+  <Step title="Click Add Provider">
+    Click the **+ Add Provider** button in the top-right corner.
+  </Step>
+  <Step title="Select a category">
+    Choose the provider category: **ASR**, **LLM**, **TTS**, or **Telephony**.
+  </Step>
+  <Step title="Select the provider name">
+    Pick the specific provider from the dropdown (e.g., Deepgram, OpenAI, ElevenLabs, Twilio).
+  </Step>
+  <Step title="Paste your API key">
+    Paste the API key (or Auth Token) from your provider's dashboard into the **API Key** field.
+  </Step>
+  <Step title="Add Extra Config JSON (if required)">
+    Some providers require additional non-secret configuration — such as a region code, account SID, or from-number. Paste a JSON object into the **Extra Config** field when prompted. See the tables below for what each provider needs.
+  </Step>
+  <Step title="Save">
+    Click **Save**. SnapServe validates the key format and stores it encrypted. The provider is now available when configuring agents.
+  </Step>
+</Steps>
+
+<Warning>
+  Never share or expose your provider API keys. If you suspect a key has been compromised, rotate it immediately in both SnapServe (Settings → Providers → Edit) and the provider's own dashboard.
+</Warning>
+
+---
+
+## ASR Providers
+
+ASR (Automatic Speech Recognition) providers convert caller audio into text in real time.
+
+| Provider | Key Source | Extra Config Required |
+|---|---|---|
+| **Deepgram** | [console.deepgram.com](https://console.deepgram.com) → API Keys | None |
+| **Azure Speech** | Azure Portal → Cognitive Services → Keys and Endpoint | `{"region":"eastus"}` |
+| **Sarvam AI** | [console.sarvam.ai](https://console.sarvam.ai) → API Keys | None |
+| **AssemblyAI** | [assemblyai.com](https://www.assemblyai.com) → API Keys | None |
+| **OpenAI Whisper** | [platform.openai.com](https://platform.openai.com) → API Keys | None |
+
+<Tip>
+  For Azure Speech, make sure the `region` value in Extra Config matches the region you selected when creating the Cognitive Services resource (e.g., `"eastus"`, `"westus2"`, `"southeastasia"`).
+</Tip>
+
+---
+
+## LLM Providers
+
+LLM (Large Language Model) providers power the conversational intelligence of your agents — handling real-time dialogue turns, post-call summaries, disposition extraction, and caller memory updates.
+
+| Provider | Key Source | Extra Config | Supported Models |
+|---|---|---|---|
+| **OpenAI** | [platform.openai.com](https://platform.openai.com) → API Keys | None | `gpt-4o`, `gpt-4o-mini`, `gpt-4-turbo`, `gpt-3.5-turbo` |
+| **Anthropic** | [console.anthropic.com](https://console.anthropic.com) → API Keys | None | `claude-3-5-sonnet`, `claude-3-haiku` |
+| **Google Gemini** | [aistudio.google.com](https://aistudio.google.com) → API Keys | None | `gemini-1.5-flash`, `gemini-1.5-pro` |
+| **DeepSeek** | [platform.deepseek.com](https://platform.deepseek.com) → API Keys | None | `deepseek-chat`, `deepseek-coder` |
+| **Mistral** | [console.mistral.ai](https://console.mistral.ai) → API Keys | None | `mistral-large`, `mistral-medium` |
+| **Cohere** | [dashboard.cohere.com](https://dashboard.cohere.com) → API Keys | None | `command-r-plus` |
+
+<Tip>
+  For lowest-latency conversational turns, use `gpt-4o-mini` (OpenAI) or `claude-3-haiku` (Anthropic). Reserve larger models like `gpt-4o` or `gemini-1.5-pro` for agents where response quality outweighs speed.
+</Tip>
+
+---
+
+## TTS Providers
+
+TTS (Text-to-Speech) providers synthesize the AI's responses into natural-sounding audio streamed back to the caller.
+
+| Provider | Key Source | Extra Config Required |
+|---|---|---|
+| **ElevenLabs** | [elevenlabs.io](https://elevenlabs.io) → Profile → API Key | None |
+| **Cartesia** | [cartesia.ai](https://cartesia.ai) → API Keys | None |
+| **OpenAI TTS** | [platform.openai.com](https://platform.openai.com) → API Keys | None |
+| **Deepgram Aura** | [console.deepgram.com](https://console.deepgram.com) → API Keys | None |
+| **Azure TTS** | Azure Portal → Cognitive Services → Keys and Endpoint | `{"region":"eastus"}` |
+| **AWS Polly** | AWS IAM → Create User → Programmatic Access | `{"accessKeyId":"AKxx","region":"us-east-1"}` |
+| **Sarvam Bulbul** | [console.sarvam.ai](https://console.sarvam.ai) → API Keys | None |
+
+<Note>
+  For **AWS Polly**, enter your IAM `Access Key ID` as the **API Key** field, and put your `Secret Access Key` inside the Extra Config JSON alongside the region — for example: `{"accessKeyId":"AKIAIOSFODNN7EXAMPLE","region":"us-east-1","secretAccessKey":"wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"}`.
+</Note>
+
+---
+
+## Telephony Providers
+
+Telephony providers handle the actual phone call infrastructure — outbound dialing, inbound call reception, and PSTN connectivity. Every telephony provider requires Extra Config JSON containing your account identifier and the from-number SnapServe will dial from.
+
+<Tabs>
+  <Tab title="Twilio">
+    **Key:** Auth Token from [console.twilio.com](https://console.twilio.com) → Account Info
+
+    **Extra Config:**
+    ```json
+    {
+      "accountSid": "ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "fromNumber": "+1xxxxxxxxxx"
+    }
+    ```
+
+    Find your **Account SID** and **Auth Token** on the Twilio Console home page. The `fromNumber` must be a Twilio-provisioned number in E.164 format.
+  </Tab>
+  <Tab title="Plivo">
+    **Key:** Auth Token from [console.plivo.com](https://console.plivo.com) → API
+
+    **Extra Config:**
+    ```json
+    {
+      "authId": "MAxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "fromNumber": "+1xxxxxxxxxx"
+    }
+    ```
+
+    Find your **Auth ID** on the Plivo Console Overview page.
+  </Tab>
+  <Tab title="Vobiz">
+    **Key:** Auth Token from your Vobiz dashboard → API Credentials
+
+    **Extra Config:**
+    ```json
+    {
+      "authId": "MA_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "fromNumber": "+1xxxxxxxxxx"
+    }
+    ```
+  </Tab>
+  <Tab title="Vonage">
+    **Key:** API Secret from [dashboard.nexmo.com](https://dashboard.nexmo.com) → API Settings
+
+    **Extra Config:**
+    ```json
+    {
+      "apiKey": "xxxxxxxx",
+      "fromNumber": "+1xxxxxxxxxx"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## Managing Providers via API
+
+You can manage your provider keys programmatically using the SnapServe REST API. Authenticate all requests with your API key in the `Authorization: Bearer` header.
+
+### List all providers
+
+```bash
+curl https://api.snapserve.ai/api/providers \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+### Add a provider
+
+```bash
+curl -X POST https://api.snapserve.ai/api/providers \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "category": "asr",
+    "name": "deepgram",
+    "apiKey": "your_deepgram_api_key"
+  }'
+```
+
+### Update a provider key
+
+```bash
+curl -X PATCH https://api.snapserve.ai/api/providers/42 \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "apiKey": "your_new_api_key"
+  }'
+```
+
+### Delete a provider
+
+```bash
+curl -X DELETE https://api.snapserve.ai/api/providers/42 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+A successful delete returns `204 No Content`. If the provider is in use by active agents, remove it from those agents first.

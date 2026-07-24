@@ -1,0 +1,390 @@
+---
+title: "Calls API — Initiate and Track Voice Calls"
+sidebarTitle: "Calls"
+description: "REST API endpoints for initiating outbound calls, retrieving call records, managing live calls, and accessing transcripts and dispositions."
+---
+
+The Calls API lets you trigger outbound calls, retrieve call records, access full conversation transcripts, update dispositions, and manage live calls in progress — all programmatically from your application.
+
+<Info>
+  All requests require an `Authorization: Bearer YOUR_API_KEY` header. Base URL: `https://api.snapserve.ai/api`.
+</Info>
+
+---
+
+## List Calls
+
+<ResponseField name="GET" type="/api/calls" />
+
+Retrieve a paginated list of all calls in your workspace. Filter by agent, direction, status, or date range to narrow results.
+
+### Query Parameters
+
+<ParamField query="agentId" type="string">
+  Return only calls handled by this agent ID.
+</ParamField>
+
+<ParamField query="direction" type="string">
+  Filter by call direction. One of: `inbound`, `outbound`.
+</ParamField>
+
+<ParamField query="status" type="string">
+  Filter by call status. One of: `initiated`, `active`, `completed`, `failed`, `transferred`.
+</ParamField>
+
+<ParamField query="from" type="string">
+  ISO 8601 date — return only calls that started on or after this date (e.g. `2024-01-01`).
+</ParamField>
+
+<ParamField query="to" type="string">
+  ISO 8601 date — return only calls that started on or before this date (e.g. `2024-12-31`).
+</ParamField>
+
+<ParamField query="limit" type="number">
+  Maximum number of calls to return. Defaults to `20`.
+</ParamField>
+
+<ParamField query="offset" type="number">
+  Number of calls to skip for pagination. Defaults to `0`.
+</ParamField>
+
+<CodeGroup>
+
+```bash cURL
+curl "https://api.snapserve.ai/api/calls?direction=outbound&status=completed&limit=50" \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const params = new URLSearchParams({
+  direction: 'outbound',
+  status: 'completed',
+  limit: '50'
+});
+
+const calls = await fetch(`https://api.snapserve.ai/api/calls?${params}`, {
+  headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+}).then(r => r.json());
+```
+
+```python Python
+calls = client.get('/calls', params={
+    'direction': 'outbound',
+    'status': 'completed',
+    'limit': 50
+}).json()
+```
+
+</CodeGroup>
+
+---
+
+## Trigger Outbound Call
+
+<ResponseField name="POST" type="/api/calls/outbound" />
+
+Initiate an outbound call from a SnapServe agent to any phone number. This is the primary way to programmatically place calls — use it to power sales dialers, appointment reminders, follow-up campaigns, and any other outbound workflow.
+
+### Body Parameters
+
+<ParamField body="agentId" type="string" required>
+  The ID of the agent that will handle the call. The agent must be active. Use `squadId` instead to trigger a multi-agent squad call (see [Squads](/api-reference/squads)).
+</ParamField>
+
+<ParamField body="toNumber" type="string" required>
+  Destination phone number in E.164 format (e.g. `+14155550100`). Must include the country code prefix.
+</ParamField>
+
+<ParamField body="fromNumber" type="string">
+  Caller ID to display to the recipient in E.164 format. Overrides the agent's default outbound number. The number must be provisioned in your SnapServe workspace.
+</ParamField>
+
+<ParamField body="metadata" type="object">
+  Arbitrary key-value pairs attached to the call record. Use this to pass CRM IDs, campaign tags, or any context your system needs when processing webhook events.
+</ParamField>
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.snapserve.ai/api/calls/outbound \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "agentId": "agt_123",
+    "toNumber": "+14155550100",
+    "metadata": { "leadId": "lead_456", "campaign": "q4-outreach" }
+  }'
+```
+
+```javascript Node.js
+const call = await fetch('https://api.snapserve.ai/api/calls/outbound', {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_API_KEY',
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    agentId: 'agt_123',
+    toNumber: '+14155550100',
+    metadata: { leadId: 'lead_456' }
+  })
+}).then(r => r.json());
+
+console.log(call.id); // call_abc123
+```
+
+```python Python
+call = client.post('/calls/outbound', json={
+    'agentId': 'agt_123',
+    'toNumber': '+14155550100',
+    'metadata': {'leadId': 'lead_456'}
+}).json()
+
+print(call['id'])  # call_abc123
+```
+
+</CodeGroup>
+
+**Response** — returns a call object with `id`, `status: "initiated"`, and the full call configuration. Use the returned `id` to poll status or fetch the transcript once the call completes.
+
+<Tip>
+  Subscribe to webhook events on your agent to receive real-time call lifecycle updates instead of polling. The `call.completed` event delivers the transcript, summary, and disposition results the moment a call ends.
+</Tip>
+
+---
+
+## Get Call Details
+
+<ResponseField name="GET" type="/api/calls/{id}" />
+
+Retrieve the full record for a single call, including transcript, AI-generated summary, disposition results, and per-segment latency metrics.
+
+<CodeGroup>
+
+```bash cURL
+curl https://api.snapserve.ai/api/calls/call_abc123 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const call = await fetch('https://api.snapserve.ai/api/calls/call_abc123', {
+  headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+}).then(r => r.json());
+
+console.log(call.transcript);
+console.log(call.summary);
+```
+
+```python Python
+call = client.get('/calls/call_abc123').json()
+
+print(call['transcript'])
+print(call['summary'])
+```
+
+</CodeGroup>
+
+### Response Fields
+
+<ResponseField name="id" type="string">
+  Unique call identifier (e.g. `call_abc123`).
+</ResponseField>
+
+<ResponseField name="agentId" type="string">
+  ID of the agent that handled the call.
+</ResponseField>
+
+<ResponseField name="status" type="string">
+  Current call status. One of: `initiated` | `active` | `completed` | `failed` | `transferred`.
+</ResponseField>
+
+<ResponseField name="direction" type="string">
+  Whether the call was `inbound` (caller reached the agent) or `outbound` (agent dialed out).
+</ResponseField>
+
+<ResponseField name="fromNumber" type="string">
+  The originating phone number in E.164 format.
+</ResponseField>
+
+<ResponseField name="toNumber" type="string">
+  The destination phone number in E.164 format.
+</ResponseField>
+
+<ResponseField name="durationSeconds" type="number">
+  Total call duration in seconds from answer to hangup.
+</ResponseField>
+
+<ResponseField name="transcript" type="string">
+  Full verbatim conversation transcript, with speaker labels for the agent and caller.
+</ResponseField>
+
+<ResponseField name="summary" type="string">
+  AI-generated 3-bullet summary of the call covering the caller's intent, key outcomes, and any follow-up actions required.
+</ResponseField>
+
+<ResponseField name="dispositionResult" type="object">
+  Structured object containing the filled fields from your agent's disposition schema — e.g. outcome category, resolution status, and custom data fields.
+</ResponseField>
+
+<ResponseField name="avgSttLatencyMs" type="number">
+  Average speech-to-text (ASR) latency in milliseconds across all utterances in the call.
+</ResponseField>
+
+<ResponseField name="avgLlmLatencyMs" type="number">
+  Average time-to-first-token from the LLM in milliseconds across all agent turns.
+</ResponseField>
+
+<ResponseField name="avgTtsLatencyMs" type="number">
+  Average text-to-speech synthesis latency in milliseconds across all agent utterances.
+</ResponseField>
+
+<ResponseField name="startedAt" type="string">
+  ISO 8601 timestamp of when the call was answered.
+</ResponseField>
+
+<ResponseField name="endedAt" type="string">
+  ISO 8601 timestamp of when the call ended. `null` if the call is still active.
+</ResponseField>
+
+---
+
+## End a Live Call
+
+<ResponseField name="PATCH" type="/api/calls/{id}/end" />
+
+Programmatically terminate an active call. Use this to enforce maximum durations from your own application logic, or to end calls triggered by external events (e.g. a support ticket being resolved while the call is still open).
+
+<CodeGroup>
+
+```bash cURL
+curl -X PATCH https://api.snapserve.ai/api/calls/call_abc123/end \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+await fetch('https://api.snapserve.ai/api/calls/call_abc123/end', {
+  method: 'PATCH',
+  headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+});
+```
+
+```python Python
+client.patch('/calls/call_abc123/end')
+```
+
+</CodeGroup>
+
+A `200 OK` response confirms the termination signal was sent. The call transitions to `completed` status within a few seconds, and any configured webhooks fire normally.
+
+---
+
+## Transfer Call
+
+<ResponseField name="POST" type="/api/calls/{id}/transfer" />
+
+Transfer a live call to a human agent phone number or a SIP endpoint. The AI agent gracefully hands off the call and the connection is maintained.
+
+### Body Parameters
+
+<ParamField body="toNumber" type="string">
+  E.164 phone number to transfer the call to (e.g. `"+18005550199"`). Use this for PSTN transfers to human agents or external numbers.
+</ParamField>
+
+<ParamField body="sipAddress" type="string">
+  SIP URI for transfers to a VoIP/SIP endpoint (e.g. `"sip:support@yourpbx.example.com"`).
+</ParamField>
+
+<Note>
+  Provide either `toNumber` **or** `sipAddress` — not both.
+</Note>
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.snapserve.ai/api/calls/call_abc123/transfer \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "toNumber": "+18005550199"
+  }'
+```
+
+```javascript Node.js
+await fetch('https://api.snapserve.ai/api/calls/call_abc123/transfer', {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_API_KEY',
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({ toNumber: '+18005550199' })
+});
+```
+
+```python Python
+client.post('/calls/call_abc123/transfer', json={
+    'toNumber': '+18005550199'
+})
+```
+
+</CodeGroup>
+
+---
+
+## Update Disposition
+
+<ResponseField name="PATCH" type="/api/calls/{id}/disposition" />
+
+Write or overwrite the disposition result object on a call record. Use this to sync the outcome from your CRM or ticketing system back into SnapServe, or to manually set a disposition after reviewing a call.
+
+### Body Parameters
+
+<ParamField body="dispositionResult" type="object" required>
+  An object containing the disposition fields and values to set. The schema matches your agent's configured disposition template.
+</ParamField>
+
+<CodeGroup>
+
+```bash cURL
+curl -X PATCH https://api.snapserve.ai/api/calls/call_abc123/disposition \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "dispositionResult": {
+      "outcome": "resolved",
+      "category": "billing",
+      "escalated": false,
+      "notes": "Customer confirmed refund was processed."
+    }
+  }'
+```
+
+```javascript Node.js
+await fetch('https://api.snapserve.ai/api/calls/call_abc123/disposition', {
+  method: 'PATCH',
+  headers: {
+    'Authorization': 'Bearer YOUR_API_KEY',
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    dispositionResult: {
+      outcome: 'resolved',
+      category: 'billing',
+      escalated: false,
+      notes: 'Customer confirmed refund was processed.'
+    }
+  })
+});
+```
+
+```python Python
+client.patch('/calls/call_abc123/disposition', json={
+    'dispositionResult': {
+        'outcome': 'resolved',
+        'category': 'billing',
+        'escalated': False,
+        'notes': 'Customer confirmed refund was processed.'
+    }
+})
+```
+
+</CodeGroup>

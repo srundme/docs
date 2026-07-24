@@ -1,0 +1,507 @@
+---
+title: "Agents API — Create and Manage Voice Agents"
+sidebarTitle: "Agents"
+description: "REST API endpoints for creating, reading, updating, and deleting SnapServe voice agents. Manage agent configuration, versions, and memory."
+---
+
+The Agents API lets you create and manage voice agents programmatically. Each agent defines the full **ASR → LLM → TTS** pipeline, system prompt, and call behavior — everything from which speech recognition provider transcribes audio to which voice model speaks back to callers.
+
+<Info>
+  All requests require an `Authorization: Bearer YOUR_API_KEY` header. Base URL: `https://api.snapserve.ai/api`.
+</Info>
+
+---
+
+## List Agents
+
+<ResponseField name="GET" type="/api/agents" />
+
+Retrieve all agents in your workspace. Use query parameters to filter and paginate results.
+
+### Query Parameters
+
+<ParamField query="isActive" type="boolean">
+  Filter agents by active status. Omit to return all agents regardless of status.
+</ParamField>
+
+<ParamField query="limit" type="number">
+  Maximum number of agents to return. Defaults to `20`.
+</ParamField>
+
+<ParamField query="offset" type="number">
+  Number of agents to skip for pagination. Defaults to `0`.
+</ParamField>
+
+<CodeGroup>
+
+```bash cURL
+curl https://api.snapserve.ai/api/agents \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const agents = await fetch('https://api.snapserve.ai/api/agents', {
+  headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+}).then(r => r.json());
+```
+
+```python Python
+agents = client.get('/agents').json()
+```
+
+</CodeGroup>
+
+**Response** — an array of agent objects, each containing `id`, `name`, `isActive`, `llmProvider`, `ttsProvider`, `createdAt`, and the full configuration fields listed under [Create Agent](#create-agent).
+
+---
+
+## Create Agent
+
+<ResponseField name="POST" type="/api/agents" />
+
+Create a new voice agent by defining its ASR, LLM, and TTS providers along with its system prompt and call behavior settings.
+
+### Body Parameters
+
+<ParamField body="name" type="string" required>
+  A human-readable display name for the agent (e.g. `"Support Agent"` or `"Sales Rep - Tier 1"`).
+</ParamField>
+
+<ParamField body="systemPrompt" type="string" required>
+  The instruction prompt sent to the LLM at the start of every call. Define the agent's persona, goals, and behavioral constraints here.
+</ParamField>
+
+<ParamField body="asrProvider" type="string" required>
+  Automatic Speech Recognition provider. One of: `deepgram`, `azure`, `sarvam`, `assemblyai`, `openai`.
+</ParamField>
+
+<ParamField body="asrModel" type="string">
+  ASR model name specific to your chosen `asrProvider` (e.g. `"nova-2"` for Deepgram).
+</ParamField>
+
+<ParamField body="llmProvider" type="string" required>
+  Large Language Model provider. One of: `openai`, `anthropic`, `google`, `deepseek`, `mistral`, `cohere`, `sarvam`.
+</ParamField>
+
+<ParamField body="llmModel" type="string" required>
+  Model name for the chosen `llmProvider` (e.g. `"gpt-4o-mini"`, `"claude-3-5-sonnet-20241022"`).
+</ParamField>
+
+<ParamField body="ttsProvider" type="string" required>
+  Text-to-Speech provider. One of: `elevenlabs`, `cartesia`, `openai`, `deepgram`, `azure`, `aws-polly`, `sarvam`.
+</ParamField>
+
+<ParamField body="ttsVoice" type="string">
+  Voice ID or name within the chosen `ttsProvider` (e.g. `"sonic-english"` for Cartesia).
+</ParamField>
+
+<ParamField body="language" type="string">
+  BCP-47 language code for the agent's primary language. Defaults to `en-US`.
+</ParamField>
+
+<ParamField body="maxDuration" type="number">
+  Maximum call duration in seconds. Defaults to `300`. The call ends automatically when this limit is reached.
+</ParamField>
+
+<ParamField body="temperature" type="number">
+  LLM sampling temperature between `0` and `2`. Lower values produce more consistent, deterministic responses. Defaults to `0.7`.
+</ParamField>
+
+<ParamField body="greetingMessage" type="string">
+  First words the agent speaks when a call connects. If omitted, the agent waits for the caller to speak first.
+</ParamField>
+
+<ParamField body="endCallPhrases" type="string">
+  Comma-separated list of phrases that trigger automatic call termination when spoken (e.g. `"goodbye,have a great day,take care"`).
+</ParamField>
+
+<ParamField body="webhookUrl" type="string">
+  HTTPS endpoint that receives call lifecycle events for this agent. Overrides any workspace-level webhook setting.
+</ParamField>
+
+<ParamField body="knowledgeSourceIds" type="string[]">
+  Array of knowledge source IDs to attach to this agent for retrieval-augmented generation (RAG) during calls.
+</ParamField>
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.snapserve.ai/api/agents \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Support Agent",
+    "systemPrompt": "You are a helpful customer support agent for Acme Corp.",
+    "asrProvider": "deepgram",
+    "asrModel": "nova-2",
+    "llmProvider": "openai",
+    "llmModel": "gpt-4o-mini",
+    "ttsProvider": "cartesia",
+    "ttsVoice": "sonic-english",
+    "language": "en-US",
+    "maxDuration": 600,
+    "greetingMessage": "Hi, I am your support agent. How can I help you today?"
+  }'
+```
+
+```javascript Node.js
+const agent = await fetch('https://api.snapserve.ai/api/agents', {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_API_KEY',
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    name: 'Support Agent',
+    systemPrompt: 'You are a helpful customer support agent for Acme Corp.',
+    asrProvider: 'deepgram',
+    asrModel: 'nova-2',
+    llmProvider: 'openai',
+    llmModel: 'gpt-4o-mini',
+    ttsProvider: 'cartesia',
+    ttsVoice: 'sonic-english',
+    language: 'en-US',
+    maxDuration: 600,
+    greetingMessage: 'Hi, I am your support agent. How can I help you today?'
+  })
+}).then(r => r.json());
+
+console.log(agent.id); // agt_abc123
+```
+
+```python Python
+agent = client.post('/agents', json={
+    'name': 'Support Agent',
+    'systemPrompt': 'You are a helpful customer support agent for Acme Corp.',
+    'asrProvider': 'deepgram',
+    'asrModel': 'nova-2',
+    'llmProvider': 'openai',
+    'llmModel': 'gpt-4o-mini',
+    'ttsProvider': 'cartesia',
+    'ttsVoice': 'sonic-english',
+    'language': 'en-US',
+    'maxDuration': 600,
+    'greetingMessage': 'Hi, I am your support agent. How can I help you today?'
+}).json()
+
+print(agent['id'])  # agt_abc123
+```
+
+</CodeGroup>
+
+---
+
+## Get Agent
+
+<ResponseField name="GET" type="/api/agents/{id}" />
+
+Retrieve the full configuration for a single agent by its ID.
+
+<CodeGroup>
+
+```bash cURL
+curl https://api.snapserve.ai/api/agents/agt_abc123 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const agent = await fetch('https://api.snapserve.ai/api/agents/agt_abc123', {
+  headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+}).then(r => r.json());
+```
+
+</CodeGroup>
+
+**Response fields include:**
+
+<ResponseField name="id" type="string">
+  Unique agent identifier (e.g. `agt_abc123`).
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Display name for the agent.
+</ResponseField>
+
+<ResponseField name="isActive" type="boolean">
+  Whether the agent is currently active and able to accept calls.
+</ResponseField>
+
+<ResponseField name="systemPrompt" type="string">
+  The agent's LLM instruction prompt.
+</ResponseField>
+
+<ResponseField name="asrProvider" type="string">
+  Configured ASR provider.
+</ResponseField>
+
+<ResponseField name="llmProvider" type="string">
+  Configured LLM provider.
+</ResponseField>
+
+<ResponseField name="llmModel" type="string">
+  Configured LLM model name.
+</ResponseField>
+
+<ResponseField name="ttsProvider" type="string">
+  Configured TTS provider.
+</ResponseField>
+
+<ResponseField name="language" type="string">
+  BCP-47 language code.
+</ResponseField>
+
+<ResponseField name="createdAt" type="string">
+  ISO 8601 timestamp of when the agent was created.
+</ResponseField>
+
+<ResponseField name="updatedAt" type="string">
+  ISO 8601 timestamp of the most recent update.
+</ResponseField>
+
+---
+
+## Update Agent
+
+<ResponseField name="PATCH" type="/api/agents/{id}" />
+
+Update one or more fields on an existing agent. All body parameters from [Create Agent](#create-agent) are accepted — include only the fields you want to change.
+
+<CodeGroup>
+
+```bash cURL
+curl -X PATCH https://api.snapserve.ai/api/agents/agt_abc123 \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "systemPrompt": "You are a senior customer support specialist for Acme Corp. Always escalate billing issues."
+  }'
+```
+
+```javascript Node.js
+const updated = await fetch('https://api.snapserve.ai/api/agents/agt_abc123', {
+  method: 'PATCH',
+  headers: {
+    'Authorization': 'Bearer YOUR_API_KEY',
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    systemPrompt: 'You are a senior customer support specialist for Acme Corp. Always escalate billing issues.'
+  })
+}).then(r => r.json());
+```
+
+```python Python
+updated = client.patch('/agents/agt_abc123', json={
+    'systemPrompt': 'You are a senior customer support specialist. Always escalate billing issues.'
+}).json()
+```
+
+</CodeGroup>
+
+---
+
+## Delete Agent
+
+<ResponseField name="DELETE" type="/api/agents/{id}" />
+
+Permanently delete an agent from your workspace.
+
+<Warning>
+  Deleting an agent is permanent and cannot be undone. Existing call records associated with the agent are preserved, but the agent configuration is removed and cannot be recovered.
+</Warning>
+
+<CodeGroup>
+
+```bash cURL
+curl -X DELETE https://api.snapserve.ai/api/agents/agt_abc123 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+await fetch('https://api.snapserve.ai/api/agents/agt_abc123', {
+  method: 'DELETE',
+  headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+});
+```
+
+</CodeGroup>
+
+A `204 No Content` response confirms successful deletion.
+
+---
+
+## Toggle Agent Active/Inactive
+
+<ResponseField name="PATCH" type="/api/agents/{id}/toggle" />
+
+Flip the agent's `isActive` status. Inactive agents do not accept inbound calls and cannot be used to trigger outbound calls.
+
+<CodeGroup>
+
+```bash cURL
+curl -X PATCH https://api.snapserve.ai/api/agents/agt_abc123/toggle \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const result = await fetch('https://api.snapserve.ai/api/agents/agt_abc123/toggle', {
+  method: 'PATCH',
+  headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+}).then(r => r.json());
+
+console.log(result.isActive); // true or false
+```
+
+</CodeGroup>
+
+---
+
+## Agent Versions
+
+Track changes to your agent configuration over time. Each published version is an immutable snapshot you can restore at any point.
+
+### List Agent Versions
+
+<ResponseField name="GET" type="/api/agents/{id}/versions" />
+
+Returns a chronological list of all published version snapshots for the agent.
+
+<CodeGroup>
+
+```bash cURL
+curl https://api.snapserve.ai/api/agents/agt_abc123/versions \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const versions = await fetch('https://api.snapserve.ai/api/agents/agt_abc123/versions', {
+  headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+}).then(r => r.json());
+```
+
+</CodeGroup>
+
+### Publish Version Snapshot
+
+<ResponseField name="POST" type="/api/agents/{id}/versions" />
+
+Capture the agent's current configuration as a named, immutable version snapshot.
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.snapserve.ai/api/agents/agt_abc123/versions \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "label": "v2.1 — updated billing escalation prompt"
+  }'
+```
+
+```javascript Node.js
+const version = await fetch('https://api.snapserve.ai/api/agents/agt_abc123/versions', {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_API_KEY',
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({ label: 'v2.1 — updated billing escalation prompt' })
+}).then(r => r.json());
+
+console.log(version.versionId); // ver_xyz789
+```
+
+</CodeGroup>
+
+### Restore Version
+
+<ResponseField name="POST" type="/api/agents/{id}/versions/{versionId}/restore" />
+
+Roll the agent's live configuration back to a previously published snapshot. The agent immediately starts using the restored configuration for new calls.
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.snapserve.ai/api/agents/agt_abc123/versions/ver_xyz789/restore \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const restored = await fetch(
+  'https://api.snapserve.ai/api/agents/agt_abc123/versions/ver_xyz789/restore',
+  {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+  }
+).then(r => r.json());
+```
+
+</CodeGroup>
+
+---
+
+## Caller Memory
+
+SnapServe agents build a persistent memory profile for each phone number they interact with. Use these endpoints to read that memory.
+
+### List Caller Memory
+
+<ResponseField name="GET" type="/api/agents/{id}/caller-memory" />
+
+Returns all caller memory records accumulated by the agent — one entry per unique phone number that has called or been called.
+
+<CodeGroup>
+
+```bash cURL
+curl https://api.snapserve.ai/api/agents/agt_abc123/caller-memory \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const memory = await fetch('https://api.snapserve.ai/api/agents/agt_abc123/caller-memory', {
+  headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+}).then(r => r.json());
+```
+
+</CodeGroup>
+
+### Get Caller Detail
+
+<ResponseField name="GET" type="/api/agents/{id}/caller-memory/{phone}" />
+
+Retrieve the full memory profile for a specific phone number. The `phone` path parameter must be URL-encoded E.164 format (e.g. `%2B14155550100` for `+14155550100`).
+
+<CodeGroup>
+
+```bash cURL
+curl "https://api.snapserve.ai/api/agents/agt_abc123/caller-memory/%2B14155550100" \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const phone = encodeURIComponent('+14155550100');
+const callerMemory = await fetch(
+  `https://api.snapserve.ai/api/agents/agt_abc123/caller-memory/${phone}`,
+  { headers: { 'Authorization': 'Bearer YOUR_API_KEY' } }
+).then(r => r.json());
+```
+
+</CodeGroup>
+
+**Response fields include:**
+
+<ResponseField name="phone" type="string">
+  E.164 phone number this memory profile belongs to.
+</ResponseField>
+
+<ResponseField name="callCount" type="number">
+  Total number of calls between this caller and the agent.
+</ResponseField>
+
+<ResponseField name="lastCalledAt" type="string">
+  ISO 8601 timestamp of the most recent interaction.
+</ResponseField>
+
+<ResponseField name="memoryEntries" type="object[]">
+  Array of key-value facts the agent has extracted and stored across conversations.
+</ResponseField>

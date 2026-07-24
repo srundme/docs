@@ -1,0 +1,208 @@
+---
+title: "Voice Agents: The Core Unit of SnapServe AI"
+sidebarTitle: "Agents"
+description: "Agents are fully-configured AI voice pipelines in SnapServe. Each agent combines an ASR, LLM, and TTS provider with a system prompt and call settings."
+---
+
+An **Agent** is the fundamental building block of SnapServe AI. Every agent pairs a system prompt — your AI persona and instructions — with a complete **ASR → LLM → TTS** pipeline. When a caller dials your number or your code fires an outbound call, SnapServe routes that call to the agent's unique ID, boots the pipeline, and puts your AI on the line within milliseconds.
+
+Each agent is independently configurable: you can run a friendly scheduling agent in `en-IN` on Sarvam ASR alongside a sales closer in `en-US` on Deepgram, all under the same workspace.
+
+---
+
+## Agent Configuration
+
+Configure your agent in the **Agents → Create / Edit** view. Every setting below maps directly to a field in the UI and in the [Agents API](/api-reference/agents).
+
+### Identity & Prompt
+
+<ParamField path="name" type="string" required>
+  Display name for the agent. Also injected as `{agent_name}` in your system prompt. Shown in the calls log, analytics, and webhook payloads.
+</ParamField>
+
+<ParamField path="systemPrompt" type="string" required>
+  The agent's persona, role, and instructions. This is the single most important field — write it as if briefing a new employee. Supports dynamic variables (see table below). Supports up to ~8,000 tokens depending on your LLM's context window.
+</ParamField>
+
+<ParamField path="greetingMessage" type="string">
+  The opening utterance spoken immediately when the call connects. If you leave this blank, the LLM generates a natural opening line derived from the system prompt. Use a fixed greeting for brand consistency; use blank for contextual, caller-aware openers.
+</ParamField>
+
+### Speech Recognition (ASR)
+
+<ParamField path="asrProvider" type="string" required>
+  The speech recognition engine that converts caller audio to text. Options: `deepgram`, `azure`, `sarvam`.
+</ParamField>
+
+<ParamField path="asrModel" type="string" required>
+  The specific model variant for your chosen ASR provider.
+
+  | Provider | Available Models |
+  |----------|-----------------|
+  | `deepgram` | `nova-2` · `nova-2-phone-call` · `nova-2-meeting` |
+  | `azure` | `en-US` · `en-IN` (language codes) |
+  | `sarvam` | `saarika-v2.5` · `saarika-v2` · `saaras-v3` |
+</ParamField>
+
+<ParamField path="language" type="string">
+  BCP-47 language code that locks the ASR and conversation to a specific language. Examples: `en-US`, `en-IN`, `hi-IN`, `ta-IN`, `te-IN`. When set, the ASR skips language detection and optimizes for that locale.
+</ParamField>
+
+### Language Model (LLM)
+
+<ParamField path="llmProvider" type="string" required>
+  The AI model provider that drives real-time conversation turns. Options: `openai`, `anthropic`, `google`, `deepseek`, `mistral`, `cohere`.
+</ParamField>
+
+<ParamField path="llmModel" type="string" required>
+  The specific model within the chosen provider.
+
+  | Provider | Available Models |
+  |----------|-----------------|
+  | `openai` | `gpt-4o` · `gpt-4o-mini` · `gpt-4-turbo` |
+  | `anthropic` | `claude-3-5-sonnet` · `claude-3-haiku` |
+  | `google` | `gemini-1.5-flash` · `gemini-1.5-pro` · `gemini-2.5-flash` |
+  | `deepseek` | `deepseek-chat` · `deepseek-coder` |
+  | `mistral` | `mistral-large` · `mistral-medium` |
+  | `cohere` | `command-r-plus` |
+</ParamField>
+
+<ParamField path="temperature" type="number">
+  Controls LLM output randomness on a scale of **0 to 2**. Lower values (`0.0–0.3`) produce consistent, predictable responses — ideal for transactional agents. Higher values (`0.7–1.2`) add creativity and variety — better for conversational or sales agents. Default: `0.7`.
+</ParamField>
+
+### Text-to-Speech (TTS)
+
+<ParamField path="ttsProvider" type="string" required>
+  The voice synthesis engine that converts the LLM's text output back into audio. Options: `elevenlabs`, `cartesia`, `openai`, `deepgram`, `azure`, `aws-polly`, `sarvam`.
+</ParamField>
+
+<ParamField path="ttsVoice" type="string" required>
+  The specific voice ID or preset for your chosen TTS provider.
+
+  | Provider | Available Voices / Notes |
+  |----------|--------------------------|
+  | `openai` | `alloy` · `echo` · `fable` · `onyx` · `nova` · `shimmer` |
+  | `deepgram` | `aura-asteria-en` · `aura-orion-en` · and more |
+  | `elevenlabs` | Any voice from your ElevenLabs library (paste voice ID) |
+  | `cartesia` | Any voice from your Cartesia library |
+  | `azure` · `aws-polly` · `sarvam` | Provider-specific voice names |
+</ParamField>
+
+### Call Behavior
+
+<ParamField path="maxDuration" type="number">
+  Maximum call length in **seconds** before SnapServe automatically hangs up. Protects you from runaway calls. Default: `600` (10 minutes). Set to `0` for no hard limit (not recommended for outbound campaigns).
+</ParamField>
+
+<ParamField path="endCallPhrases" type="string">
+  Comma-separated phrases that trigger an automatic hangup when the **agent** speaks them. The match is case-insensitive and partial. Example: `Goodbye, have a great day, Take care, Bye bye`. This ensures the agent's closing line cleanly ends the call rather than waiting for silence timeout.
+</ParamField>
+
+<ParamField path="silenceTimeout" type="number">
+  Seconds of caller silence before SnapServe delivers the `inactivityMessage`. Default: `10` seconds. Set lower for fast-paced transactional agents; higher for thoughtful conversations.
+</ParamField>
+
+<ParamField path="inactivityMessage" type="string">
+  What the agent says after `silenceTimeout` expires. Example: `"Are you still there? Take your time — I'm listening."` If the caller stays silent through two consecutive inactivity cycles, the call ends.
+</ParamField>
+
+<ParamField path="backchannelEnabled" type="boolean">
+  When `true`, the agent inserts brief filler acknowledgements — "I see", "Got it", "Mmm-hmm" — while the caller is speaking. Backchanneling makes conversations feel more natural and less robotic. Toggle off for formal or transactional use cases.
+</ParamField>
+
+### Integrations
+
+<ParamField path="webhookUrl" type="string">
+  A URL that receives a `POST` request after every call completes. The payload includes the full transcript, duration, latency metrics, AI summary, and disposition results. Use this to push call data to your CRM, helpdesk, or data warehouse. See [Webhooks](/guides/webhooks-whatsapp) for the full schema.
+</ParamField>
+
+<ParamField path="knowledgeSourceIds" type="string[]">
+  Array of knowledge base IDs to attach to this agent. The agent automatically retrieves relevant chunks from these sources during calls using RAG (Retrieval-Augmented Generation). Create and manage sources in the [Knowledge Base](/guides/knowledge-base) section.
+</ParamField>
+
+---
+
+## Dynamic Prompt Variables
+
+Inject real-time context into your system prompt using these placeholders. SnapServe substitutes them before the LLM receives each call's first turn.
+
+| Variable | What It Injects | Example Output |
+|----------|----------------|----------------|
+| `{agent_name}` or `{{agent_name}}` | The agent's configured display name | `"Aria"` |
+| `{caller_number}` or `{{from_number}}` | The inbound caller's phone number | `"+14155550100"` |
+| `{{to_number}}` | The number being called (outbound) | `"+18005551234"` |
+| `{date}` | Today's date in plain English | `"Tuesday, May 20, 2026"` |
+
+**Example system prompt usage:**
+
+```text
+You are {agent_name}, a scheduling assistant for Apex Dental Clinic.
+Today is {date}. You are speaking with the caller at {caller_number}.
+Greet them warmly and ask how you can help.
+```
+
+---
+
+## Real-Time Pipeline Behavior
+
+Every active call runs through four real-time systems working in parallel:
+
+<AccordionGroup>
+  <Accordion title="Barge-In (Interruption Handling)" icon="hand">
+    The caller can interrupt the agent mid-sentence at any time. SnapServe detects voice activity during agent speech and immediately silences the TTS stream. The caller never has to wait for the agent to finish a sentence. Barge-in is always enabled — there is no opt-out.
+  </Accordion>
+
+  <Accordion title="Backchanneling" icon="comments">
+    When `backchannelEnabled` is `true`, the agent inserts natural filler phrases while the caller is speaking — signaling that it's actively listening. You can configure frequency (low / medium / high) in the agent's advanced settings.
+  </Accordion>
+
+  <Accordion title="Noise Cancellation" icon="waveform-lines">
+    Server-side background noise filtering runs on the incoming audio stream before it reaches the ASR engine. Enable this for agents handling calls from noisy environments: call centers, warehouses, outdoor locations.
+  </Accordion>
+
+  <Accordion title="Ambient Sound Overlay" icon="music">
+    Optionally play a subtle background ambiance (office environment, hold music) into the caller's audio. This can reduce the uncanny silence between the agent's turns and make the call feel more human.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Post-Call Intelligence
+
+After every call ends, SnapServe automatically runs three asynchronous jobs. None of these block call termination — the caller hangs up instantly.
+
+<Steps>
+  <Step title="AI Summary">
+    The LLM reads the full transcript and generates a 3-bullet summary: main topic, key outcomes, and action items. Appears in the call detail view within seconds.
+  </Step>
+  <Step title="Disposition Extraction">
+    If you have a [Disposition Schema](/concepts/dispositions) configured, the LLM fills every field from the transcript. Results are stored as structured JSON and surfaced in the call record, API, and webhooks.
+  </Step>
+  <Step title="Caller Memory Update">
+    The caller's memory profile is updated with their name (if mentioned), a rolling context summary, and any new facts extracted from the conversation. This enriched profile is ready for the very next call. See [Memory CRM](/concepts/memory-crm).
+  </Step>
+</Steps>
+
+---
+
+## Agent Lifecycle
+
+```
+Draft → Active ←→ Inactive
+         ↓
+    Version Snapshot (published)
+         ↓
+    Restore any snapshot
+```
+
+- **Active / Inactive toggle** — Inactive agents reject inbound calls and are excluded from outbound campaigns. Use this to safely take an agent offline without deleting it.
+- **Versioning** — Every time you publish an agent, SnapServe saves an immutable snapshot. Roll back to any previous version from the **Versions** tab without downtime.
+
+<Note>
+  Agent versions are immutable snapshots. Once published, a version cannot be edited — you create a new version. This protects you from accidental prompt regressions in production.
+</Note>
+
+<Tip>
+  Use the **Test Call** button on your agent page to verify the full ASR → LLM → TTS pipeline directly in your browser — no phone number or telephony provider required. Always test a new agent or prompt change here before assigning it to a live number.
+</Tip>

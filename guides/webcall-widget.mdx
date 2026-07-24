@@ -1,0 +1,148 @@
+---
+title: "Embed the SnapServe Voice Widget on Any Website"
+sidebarTitle: "Webcall Widget"
+description: "Add a floating AI voice agent to any website with a single script tag. Customize the widget's appearance, agent, and callback behavior."
+---
+
+The Webcall Widget lets you embed a fully interactive AI voice agent on any web page with a single `<script>` tag. No telephony provider is needed — calls run directly over a secure WebSocket connection from the visitor's browser. Your agent's complete ASR → LLM → TTS pipeline fires in real time, giving website visitors a hands-free voice conversation experience without ever picking up a phone.
+
+<Note>
+  Webcall calls are browser-only. Features that require a persistent phone number — cross-call memory, dropped call continuation, and scheduled callbacks — are only available with telephony-based calls.
+</Note>
+
+---
+
+## Basic Embed
+
+Drop the following snippet before the closing `</body>` tag of any web page:
+
+```html
+<script
+  src="https://widget.snapserve.ai/embed.js"
+  data-agent-id="agt_YOUR_AGENT_ID"
+  async
+></script>
+```
+
+That's it. A floating microphone button appears in the bottom-right corner of the page. When a visitor clicks it, the widget opens and immediately starts a call with your agent.
+
+Find your agent ID in the SnapServe dashboard on the **Agents** page — it's displayed under each agent's name as `agt_xxxxxxx`.
+
+---
+
+## Configuration Options
+
+Customize the widget's appearance and behavior using `data-*` attributes on the script tag:
+
+| Attribute | Required | Default | Description |
+|---|---|---|---|
+| `data-agent-id` | ✅ Yes | — | The agent ID from your SnapServe dashboard |
+| `data-name` | No | Agent's configured name | Display name shown in the widget header |
+| `data-color` | No | `#6C47FF` | Hex color for the widget button and accent elements |
+| `data-position` | No | `bottom-right` | Widget placement: `bottom-right`, `bottom-left`, `top-right`, or `top-left` |
+| `data-auto-connect` | No | `false` | Set to `true` to start the call automatically when the page loads |
+| `data-show-transcript` | No | `false` | Set to `true` to display a live transcript panel inside the widget |
+| `data-greeting` | No | — | Custom greeting text displayed in the widget before the visitor starts a call |
+
+---
+
+## Full Configuration Example
+
+```html
+<script
+  src="https://widget.snapserve.ai/embed.js"
+  data-agent-id="agt_123abc"
+  data-name="Support Agent"
+  data-color="#6C47FF"
+  data-position="bottom-right"
+  data-show-transcript="true"
+  data-greeting="Hi! I'm your AI support assistant. Click to talk."
+  async
+></script>
+```
+
+This renders a branded widget with your team's color, a friendly pre-call greeting, and a live transcript that updates as the conversation progresses — perfect for accessibility and transparency.
+
+---
+
+## JavaScript API
+
+Control the widget programmatically from your own page JavaScript. The `SnapServeWidget` global is available as soon as the embed script loads.
+
+```javascript
+// Open the widget and start a call
+SnapServeWidget.open();
+
+// Close the widget and end the current call
+SnapServeWidget.close();
+
+// Listen for call lifecycle events
+SnapServeWidget.on('call:started', () => {
+  console.log('Call started');
+});
+
+SnapServeWidget.on('call:ended', (data) => {
+  console.log('Duration:', data.durationSeconds);
+});
+
+// Receive live transcript updates
+SnapServeWidget.on('transcript:update', (text) => {
+  console.log('Transcript:', text);
+});
+```
+
+### Available events
+
+| Event | Payload | When it fires |
+|---|---|---|
+| `call:started` | `{}` | The call connects and the agent begins listening |
+| `call:ended` | `{ durationSeconds: number }` | The call ends for any reason |
+| `transcript:update` | `string` | Each time the transcript changes (new utterance recognized) |
+
+Use these events to trigger analytics, update your UI, or post call outcomes to your own backend.
+
+---
+
+## Vision Support
+
+If your agent is configured with a vision-capable LLM (such as GPT-4o or Gemini 1.5 Pro), the Webcall Widget automatically detects this and adds two additional buttons to the call interface:
+
+- **📷 Camera** — shares the visitor's webcam feed with the agent
+- **🖥 Screen Share** — shares the visitor's screen with the agent
+
+The agent receives the video frames as context and can describe, analyze, or respond to what it sees in real time. This is ideal for visual support use cases — troubleshooting a product, reviewing a document, or walking through a UI.
+
+No additional configuration is required. Vision buttons appear automatically when the assigned agent's LLM model supports vision input.
+
+---
+
+## Billing
+
+Webcall Widget calls use the same tiered orchestration rate as telephony calls:
+
+| Duration | Fee |
+|---|---|
+| Under 30 seconds | **$0.015** flat |
+| 30 seconds and above | **$0.03 / minute** (rounded up to the next full minute) |
+
+**Example:** A 4-minute 45-second webcall = 5 minutes × $0.03 = **$0.15**
+
+Charges are deducted from your SnapServe wallet. You still pay your ASR, LLM, and TTS providers directly for their usage — the SnapServe fee covers orchestration only.
+
+---
+
+## Cross-Origin and Security
+
+The widget communicates with SnapServe via HTTPS WebSocket connections — all audio and data are encrypted in transit.
+
+To prevent unauthorized sites from using your agent ID, add your domains to the allowed origins list:
+
+1. Go to **Settings → Account → Allowed Origins**.
+2. Add each domain that will host the widget (e.g., `https://yoursite.com`, `https://app.yoursite.com`).
+3. Click **Save**.
+
+SnapServe checks the `Origin` header on each widget connection request. Connections from domains not on your allowlist are rejected before any call can be initiated.
+
+<Tip>
+  Use `data-auto-connect="true"` on a dedicated landing page to create a hands-free voice experience that starts the moment a visitor arrives — no button click required. Pair it with `data-greeting` to set context before the call begins.
+</Tip>

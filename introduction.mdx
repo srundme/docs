@@ -1,0 +1,101 @@
+---
+title: "SnapServe AI: Deploy AI Voice Agents in Minutes"
+sidebarTitle: "Introduction"
+description: "SnapServe AI is a real-time voice agent orchestration platform. Connect any ASR, LLM, TTS, and telephony provider and go live in minutes."
+---
+
+SnapServe AI is an orchestration layer for voice AI that wires together any combination of speech recognition, language model, text-to-speech, and telephony providers into a production-grade real-time pipeline — without you having to build the glue code yourself. Pick your preferred ASR provider (Deepgram, Azure, Sarvam, or Whisper), your LLM (OpenAI, Anthropic, Gemini, DeepSeek, Mistral, or Cohere), your TTS voice (ElevenLabs, Cartesia, AWS Polly, Azure, Deepgram TTS, or OpenAI TTS), and your telephony carrier (Twilio, Plivo, or Vobiz) — SnapServe AI connects them all into a single, low-latency voice agent you can deploy in minutes.
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Build and test your first voice agent in under 3 minutes — no telephony setup required.
+  </Card>
+  <Card title="API Reference" icon="code" href="/api-reference/overview">
+    Explore every REST endpoint: agents, calls, campaigns, squads, and more.
+  </Card>
+  <Card title="Core Concepts" icon="book-open" href="/concepts/agents">
+    Understand agents, squads, memory, and the real-time call pipeline.
+  </Card>
+  <Card title="Guides" icon="map" href="/guides/outbound-campaigns">
+    Step-by-step walkthroughs for outbound campaigns, webcall widgets, scheduling, and more.
+  </Card>
+</CardGroup>
+
+---
+
+## Platform Architecture
+
+Every call you handle with SnapServe AI flows through the same high-performance pipeline:
+
+```
+Browser / Phone  →  Telephony Layer  →  WebSocket  →  ASR  →  LLM  →  TTS  →  Caller
+```
+
+1. **Ingress** — audio arrives from a browser microphone (webcall) or a PSTN phone number via your chosen telephony provider (Twilio, Plivo, or Vobiz).
+2. **Streaming WebSocket** — SnapServe opens a persistent WebSocket to your agent, forwarding raw audio in real time.
+3. **ASR (Speech-to-Text)** — your chosen recognizer streams partial and final transcripts back to the orchestrator, enabling sub-second first-word latency.
+4. **LLM (Language Model)** — the transcript is streamed into your configured language model, which generates a response token-by-token.
+5. **TTS (Text-to-Speech)** — response tokens are piped immediately to your TTS provider and converted to audio as they arrive — no waiting for the full response.
+6. **Delivery** — synthesized audio streams back to the caller over the same WebSocket connection.
+
+The pipeline also handles:
+
+- **Barge-in detection** — the caller can interrupt the agent mid-sentence and the agent stops speaking immediately.
+- **Backchannel support** — the agent emits natural acknowledgment sounds ("mm-hmm", "got it") while it thinks, keeping the conversation feeling human.
+- **Ambient sound overlay** — layer background audio (office noise, hold music) over the agent voice to set the right scene.
+
+---
+
+## Key Capabilities
+
+<CardGroup cols={3}>
+  <Card title="Voice Agents" icon="microphone">
+    Build inbound and outbound AI phone agents with custom system prompts, provider selection, and call-flow logic.
+  </Card>
+  <Card title="Outbound Campaigns" icon="bullhorn">
+    Upload a contact list, attach an agent, set a schedule, and SnapServe dials every number automatically.
+  </Card>
+  <Card title="Multi-Agent Squads" icon="users">
+    Chain multiple specialized agents together — transfer a caller from a triage agent to a booking agent seamlessly.
+  </Card>
+  <Card title="Caller Memory CRM" icon="brain">
+    Store caller context across calls. The agent remembers names, preferences, and history — no repetition for the caller.
+  </Card>
+  <Card title="Web Embed Widget" icon="globe">
+    Drop a JavaScript snippet onto any webpage to add a live voice agent button — no phone number required.
+  </Card>
+  <Card title="Smart Scheduling" icon="calendar">
+    Let callers book, reschedule, or cancel appointments by voice. Integrates with your calendar backend.
+  </Card>
+</CardGroup>
+
+---
+
+## Provider Support
+
+| Category    | Providers                                                      | Notes                                                       |
+|-------------|----------------------------------------------------------------|-------------------------------------------------------------|
+| **ASR**     | Deepgram, Azure Speech, Sarvam AI, OpenAI Whisper              | Sarvam AI adds Indic language support (see tip below)       |
+| **LLM**     | OpenAI, Anthropic, Google Gemini, DeepSeek, Mistral, Cohere   | Any OpenAI-compatible endpoint also supported               |
+| **TTS**     | ElevenLabs, Cartesia, AWS Polly, Azure TTS, Deepgram TTS, OpenAI TTS | Choose voice, speed, and emotion per agent          |
+| **Telephony** | Twilio, Plivo, Vobiz                                         | Bring your own account; SnapServe manages webhooks          |
+
+---
+
+## Pricing at a Glance
+
+| Plan            | Rate           | Best For                                    |
+|-----------------|----------------|---------------------------------------------|
+| **Developer**   | $0.08 / min    | Prototyping, internal tools, low-volume use |
+| **Production**  | $0.12 / min    | Customer-facing deployments at scale        |
+| **Enterprise**  | Custom pricing | High-volume, SLA guarantees, dedicated infra|
+
+Every new account receives **$5 in free credit** automatically on sign-up — enough to run your first agents and explore the platform at no cost.
+
+<Note>
+  **BYOK (Bring Your Own Keys) model** — you supply the API keys for your chosen ASR, LLM, TTS, and telephony providers. SnapServe AI charges an orchestration fee only; your provider usage costs flow directly to your own accounts.
+</Note>
+
+<Tip>
+  SnapServe AI supports **20+ languages**, including a full suite of Indic languages — Hindi, Tamil, Telugu, Kannada, Malayalam, Bengali, Gujarati, Marathi, and Punjabi — powered by Sarvam AI. To enable Indic language support, select Sarvam AI as your ASR provider and configure your Sarvam API key in Settings → Providers.
+</Tip>

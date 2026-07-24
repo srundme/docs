@@ -1,47 +1,152 @@
 ---
-title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+title: "Get Started with SnapServe AI in 3 Minutes"
+sidebarTitle: "Quickstart"
+description: "Create and test your first AI voice agent using SnapServe AI. No telephony setup required — run a live browser call in under 3 minutes."
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
-
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
-
-## Prerequisites
-
-Before you begin, you must have:
-
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
-
-## Get started
+This guide walks you through creating your first voice agent, running a live test call directly from your browser (no phone or SIM card needed), and optionally deploying it to a real phone number for inbound calls or triggering outbound calls via the API. By the end you will have a working, billable-ready voice agent live in your account.
 
 <Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
 
-    ```bash
-    npm install your-package
-    ```
-  </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
+  <Step title="Sign Up & Get Credit">
+    Go to [app.snapserve.ai](https://app.snapserve.ai) and click **Sign in with Google**. One click is all it takes — no forms, no email verification.
 
-    ```bash
-    your-cli init
-    ```
+    Once you land on the dashboard, SnapServe AI automatically credits your account with **$5 in free credit**. You will see the balance in the top-right corner of the dashboard. No payment method is required to get started.
   </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
 
-    ```bash
-    your-cli start
-    ```
+  <Step title="Add Provider Keys">
+    Navigate to **Settings → Providers**. You need at least one provider in each of the three categories below before you can create an agent.
+
+    | Category | Recommended Provider | Where to Get a Key |
+    |----------|---------------------|--------------------|
+    | **LLM** | OpenAI | [platform.openai.com/api-keys](https://platform.openai.com/api-keys) |
+    | **ASR** | Deepgram | [console.deepgram.com](https://console.deepgram.com) |
+    | **TTS** | ElevenLabs or Cartesia | [elevenlabs.io](https://elevenlabs.io) · [cartesia.ai](https://cartesia.ai) |
+
+    Paste each key into the corresponding field and click **Save**.
+
+    <Note>
+      All provider keys are encrypted at rest using **AES-256-GCM**. SnapServe AI never exposes your raw keys after they are saved — they are write-only from the dashboard UI.
+    </Note>
   </Step>
+
+  <Step title="Create Your First Agent">
+    Go to **Agents → New Agent** and fill in the following fields:
+
+    | Field | Value |
+    |-------|-------|
+    | **Name** | `My First Agent` (or anything descriptive) |
+    | **ASR Provider** | Deepgram (or your chosen provider) |
+    | **LLM Provider** | OpenAI (or your chosen provider) |
+    | **TTS Provider** | ElevenLabs or Cartesia |
+    | **Language** | English |
+    | **Max Duration** | `300` seconds |
+
+    For the **System Prompt**, paste something like:
+
+    ```
+    You are a helpful customer support agent for Acme Corp.
+    Be concise, friendly, and always confirm the caller's name at the start.
+    If you cannot resolve an issue, politely offer to escalate.
+    ```
+
+    Click **Create Agent**. Your agent appears in the Agents list with a unique `agentId` (for example, `agt_123`).
+  </Step>
+
+  <Step title="Run a Test Call">
+    On your agent's detail page, click the **Test Call** button. Your browser will prompt for microphone access — click **Allow**.
+
+    Once connected you will see:
+
+    - **Waveform display** — a live audio waveform showing both your voice and the agent's response.
+    - **Live transcript** — a real-time transcript of the conversation, color-coded by speaker.
+    - **Post-call summary** — when you hang up, SnapServe AI generates an automatic summary, sentiment score, and duration log viewable in the call history.
+
+    Speak naturally. The agent will respond in under a second on a typical connection. Try interrupting mid-sentence to experience barge-in detection.
+
+    <Tip>
+      Webcall test calls use the same billing rates as telephony calls — a flat **$0.015** for calls under 30 seconds, and **$0.03 / min** for longer calls. Your $5 free credit covers hundreds of test minutes.
+    </Tip>
+  </Step>
+
+  <Step title="Deploy to a Phone Number (Optional)">
+    To accept real inbound calls on a PSTN number:
+
+    1. Go to **Phone Numbers → Browse Available**.
+    2. Select a country and area code, then click **Purchase** next to the number you want.
+    3. Go back to your agent's settings and set **Phone Number** to the number you just purchased.
+    4. Click **Save**.
+
+    SnapServe AI automatically configures the inbound webhook on your telephony provider. The webhook URL follows this format:
+
+    ```
+    https://api.snapserve.ai/api/webhooks/{provider}/voice?agentId={id}
+    ```
+
+    Replace `{provider}` with `twilio`, `plivo`, or `vobiz`, and `{id}` with your agent's ID. You can also copy the pre-filled URL directly from the Phone Numbers settings page.
+  </Step>
+
+  <Step title="Trigger an Outbound Call via API (Optional)">
+    To programmatically dial a number and connect it to your agent, send a `POST` request to `/api/calls/outbound`:
+
+    <CodeGroup>
+
+    ```bash cURL
+    curl -X POST https://api.snapserve.ai/api/calls/outbound \
+      -H "Authorization: Bearer YOUR_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{"agentId": "agt_123", "toNumber": "+14155550100"}'
+    ```
+
+    ```javascript Node.js
+    const response = await fetch('https://api.snapserve.ai/api/calls/outbound', {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer YOUR_API_KEY',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        agentId: 'agt_123',
+        toNumber: '+14155550100'
+      })
+    });
+    const call = await response.json();
+    console.log(call.id); // call_abc123
+    ```
+
+    ```python Python
+    import httpx
+
+    response = httpx.post(
+        'https://api.snapserve.ai/api/calls/outbound',
+        headers={'Authorization': 'Bearer YOUR_API_KEY'},
+        json={'agentId': 'agt_123', 'toNumber': '+14155550100'}
+    )
+    print(response.json()['id'])  # call_abc123
+    ```
+
+    </CodeGroup>
+
+    The response includes a `call.id` (for example, `call_abc123`) you can use to poll call status, retrieve the transcript, or cancel the call.
+  </Step>
+
 </Steps>
 
-<Tip>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
+---
 
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
-</Tip>
+## What's Next?
+
+<CardGroup cols={2}>
+  <Card title="Core Concepts: Agents" icon="microchip" href="/concepts/agents">
+    Understand agent configuration, system prompts, provider chaining, and call lifecycle.
+  </Card>
+  <Card title="API Reference" icon="code" href="/api-reference/overview">
+    Browse every available endpoint with request/response schemas and live examples.
+  </Card>
+  <Card title="Outbound Campaigns" icon="bullhorn" href="/guides/outbound-campaigns">
+    Upload a contact list and run an automated outbound calling campaign.
+  </Card>
+  <Card title="Webcall Widget" icon="globe" href="/guides/webcall-widget">
+    Embed a voice agent button on any webpage with a single JavaScript snippet.
+  </Card>
+</CardGroup>

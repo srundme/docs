@@ -1,0 +1,112 @@
+---
+title: "REST API Authentication for SnapServe AI"
+sidebarTitle: "Authentication"
+description: "All SnapServe API requests require a Bearer token. Get your API key from the dashboard and include it in the Authorization header."
+---
+
+Every SnapServe REST API request must include an `Authorization: Bearer YOUR_API_KEY` header. API keys are **workspace-scoped** — they grant access to all resources within your workspace — and do not expire unless you explicitly rotate them.
+
+<Warning>
+  Store your API key in an environment variable (`SNAPSERVE_API_KEY`). Never hardcode it in source code or commit it to version control.
+</Warning>
+
+---
+
+## Getting Your API Key
+
+1. Open the SnapServe dashboard and go to **Settings**.
+2. Select the **Account** tab.
+3. Scroll to the **API Access** section.
+4. Click **Copy** next to your API key.
+
+Your key follows the format `sk_live_xxxxxxxxxxxx`. If you have not generated a key yet, click **Generate API Key** — the key is displayed once, so copy it immediately.
+
+---
+
+## Using the API Key
+
+Pass the key in the `Authorization` header of every request. The examples below show the recommended pattern for each language.
+
+<CodeGroup>
+
+```bash cURL
+curl https://api.snapserve.ai/api/agents \
+  -H "Authorization: Bearer sk_live_xxxxxxxxxxxx"
+```
+
+```javascript Node.js
+const BASE_URL = 'https://api.snapserve.ai/api';
+const API_KEY = process.env.SNAPSERVE_API_KEY;
+
+async function apiRequest(path, options = {}) {
+  const res = await fetch(`${BASE_URL}${path}`, {
+    ...options,
+    headers: {
+      'Authorization': `Bearer ${API_KEY}`,
+      'Content-Type': 'application/json',
+      ...options.headers
+    }
+  });
+  if (!res.ok) throw new Error(`API error ${res.status}: ${await res.text()}`);
+  return res.json();
+}
+
+// Usage
+const agents = await apiRequest('/agents');
+```
+
+```python Python
+import os
+import httpx
+
+BASE_URL = 'https://api.snapserve.ai/api'
+API_KEY = os.environ['SNAPSERVE_API_KEY']
+
+client = httpx.Client(
+    base_url=BASE_URL,
+    headers={'Authorization': f'Bearer {API_KEY}'}
+)
+
+# Usage
+agents = client.get('/agents').json()
+```
+
+</CodeGroup>
+
+---
+
+## Rotating Your API Key
+
+If your key is compromised or you need to rotate it as part of a security policy, send a `POST` request to `/api/account/regenerate-api-key`. The endpoint immediately invalidates the current key and returns a new one.
+
+```bash cURL
+curl -X POST https://api.snapserve.ai/api/account/regenerate-api-key \
+  -H "Authorization: Bearer sk_live_xxxxxxxxxxxx"
+# Response: { "apiKey": "sk_live_yyyyyyyyyy" }
+```
+
+<Warning>
+  Rotation is immediate and irreversible. Update all integrations and environment variables with the new key before sending the request, or queue the update immediately after.
+</Warning>
+
+---
+
+## Error Responses
+
+If authentication fails, the API returns one of the following errors:
+
+| HTTP Status | Error Code | Cause |
+|---|---|---|
+| `401 Unauthorized` | `UNAUTHORIZED` | No `Authorization` header was provided, or the token is malformed (e.g., missing `Bearer` prefix) |
+| `401 Unauthorized` | `INVALID_API_KEY` | The API key was not found, has been revoked, or belongs to a different workspace |
+| `403 Forbidden` | `FORBIDDEN` | The API key is valid but the requested action exceeds its permissions (e.g., read-only key attempting a write) |
+
+All auth errors follow the standard error envelope:
+
+```json
+{
+  "error": "API key not found or has been revoked.",
+  "code": "INVALID_API_KEY",
+  "details": {}
+}
+```

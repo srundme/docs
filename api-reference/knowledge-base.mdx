@@ -1,0 +1,577 @@
+---
+title: "Knowledge Base API — Manage Agent Document Sources"
+sidebarTitle: "Knowledge Base"
+description: "REST API for creating knowledge sources, uploading documents, and managing entries. Attach sources to agents for real-time context retrieval during calls."
+---
+
+The Knowledge Base API lets you create and manage document collections that your agents can search during live calls. When a caller asks a question, SnapServe performs a semantic search across attached knowledge sources and injects the most relevant passages into the agent's context in real time — no scripting required.
+
+## Authentication
+
+All requests require your API key in the `Authorization` header:
+
+```
+Authorization: Bearer YOUR_API_KEY
+```
+
+Base URL: `https://api.snapserve.ai/api`
+
+---
+
+## List Knowledge Sources
+
+Retrieve all knowledge sources in your account.
+
+```
+GET /api/knowledge-sources
+```
+
+<CodeGroup>
+
+```bash cURL
+curl https://api.snapserve.ai/api/knowledge-sources \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const response = await fetch('https://api.snapserve.ai/api/knowledge-sources', {
+  headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+});
+
+const { sources } = await response.json();
+sources.forEach(s => console.log(s.id, s.name, `${s.entryCount} entries`));
+```
+
+```python Python
+import requests
+
+response = requests.get(
+    'https://api.snapserve.ai/api/knowledge-sources',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'}
+)
+
+for source in response.json()['sources']:
+    print(source['id'], source['name'], source['entryCount'], 'entries')
+```
+
+</CodeGroup>
+
+**Response**
+
+```json
+{
+  "sources": [
+    {
+      "id": "ks_abc123",
+      "name": "Product FAQ",
+      "description": "Frequently asked questions about our product lineup",
+      "entryCount": 42,
+      "createdAt": "2025-06-01T09:00:00Z"
+    }
+  ]
+}
+```
+
+---
+
+## Create Knowledge Source
+
+Create an empty knowledge source that you can then populate with documents or manual entries.
+
+```
+POST /api/knowledge-sources
+```
+
+**Request Body**
+
+| Field         | Type   | Required | Description                                  |
+|---------------|--------|----------|----------------------------------------------|
+| `name`        | string | Yes      | Human-readable name for this source          |
+| `description` | string | No       | Optional notes on what this source contains  |
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.snapserve.ai/api/knowledge-sources \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Product FAQ",
+    "description": "Answers to common questions about pricing, features, and support."
+  }'
+```
+
+```javascript Node.js
+const response = await fetch('https://api.snapserve.ai/api/knowledge-sources', {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_API_KEY',
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    name: 'Product FAQ',
+    description: 'Answers to common questions about pricing, features, and support.'
+  })
+});
+
+const { source } = await response.json();
+console.log('Created knowledge source:', source.id);
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    'https://api.snapserve.ai/api/knowledge-sources',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'},
+    json={
+        'name': 'Product FAQ',
+        'description': 'Answers to common questions about pricing, features, and support.'
+    }
+)
+
+source = response.json()['source']
+print('Created:', source['id'])
+```
+
+</CodeGroup>
+
+---
+
+## Upload Document
+
+Upload a file and have SnapServe automatically chunk and index it into a knowledge source. Use this to quickly ingest existing documents like product manuals, policy PDFs, or FAQ spreadsheets.
+
+```
+POST /api/knowledge-sources/upload
+```
+
+**Supported formats:** PDF, DOCX, TXT, CSV, MD
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.snapserve.ai/api/knowledge-sources/upload \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -F "name=Product FAQ" \
+  -F "file=@product-faq.pdf"
+```
+
+```javascript Node.js
+import { readFileSync } from 'fs';
+
+const form = new FormData();
+form.append('name', 'Product FAQ');
+form.append(
+  'file',
+  new Blob([readFileSync('product-faq.pdf')], { type: 'application/pdf' }),
+  'product-faq.pdf'
+);
+
+const response = await fetch(
+  'https://api.snapserve.ai/api/knowledge-sources/upload',
+  {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer YOUR_API_KEY' },
+    body: form
+  }
+);
+
+const { source } = await response.json();
+console.log(`Created source ${source.id} with ${source.entryCount} entries`);
+```
+
+```python Python
+import requests
+
+with open('product-faq.pdf', 'rb') as f:
+    response = requests.post(
+        'https://api.snapserve.ai/api/knowledge-sources/upload',
+        headers={'Authorization': 'Bearer YOUR_API_KEY'},
+        data={'name': 'Product FAQ'},
+        files={'file': ('product-faq.pdf', f, 'application/pdf')}
+    )
+
+source = response.json()['source']
+print(f"Created {source['id']} with {source['entryCount']} entries")
+```
+
+</CodeGroup>
+
+**Response**
+
+```json
+{
+  "source": {
+    "id": "ks_new789",
+    "name": "Product FAQ",
+    "entryCount": 38,
+    "status": "indexed",
+    "createdAt": "2025-07-01T12:00:00Z"
+  }
+}
+```
+
+---
+
+## Get Knowledge Source
+
+Retrieve metadata for a single knowledge source.
+
+```
+GET /api/knowledge-sources/{id}
+```
+
+<CodeGroup>
+
+```bash cURL
+curl https://api.snapserve.ai/api/knowledge-sources/ks_abc123 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const response = await fetch(
+  'https://api.snapserve.ai/api/knowledge-sources/ks_abc123',
+  { headers: { 'Authorization': 'Bearer YOUR_API_KEY' } }
+);
+
+const { source } = await response.json();
+console.log(source.name, source.entryCount);
+```
+
+```python Python
+import requests
+
+response = requests.get(
+    'https://api.snapserve.ai/api/knowledge-sources/ks_abc123',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'}
+)
+
+print(response.json()['source'])
+```
+
+</CodeGroup>
+
+---
+
+## Update Knowledge Source
+
+Rename a knowledge source or update its description.
+
+```
+PATCH /api/knowledge-sources/{id}
+```
+
+<CodeGroup>
+
+```bash cURL
+curl -X PATCH https://api.snapserve.ai/api/knowledge-sources/ks_abc123 \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Product FAQ v2", "description": "Updated for Q3 product launch"}'
+```
+
+```javascript Node.js
+const response = await fetch(
+  'https://api.snapserve.ai/api/knowledge-sources/ks_abc123',
+  {
+    method: 'PATCH',
+    headers: {
+      'Authorization': 'Bearer YOUR_API_KEY',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ name: 'Product FAQ v2', description: 'Updated for Q3 product launch' })
+  }
+);
+
+const { source } = await response.json();
+console.log('Updated:', source.name);
+```
+
+```python Python
+import requests
+
+response = requests.patch(
+    'https://api.snapserve.ai/api/knowledge-sources/ks_abc123',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'},
+    json={'name': 'Product FAQ v2', 'description': 'Updated for Q3 product launch'}
+)
+
+print(response.json()['source']['name'])
+```
+
+</CodeGroup>
+
+---
+
+## Delete Knowledge Source
+
+Permanently delete a knowledge source and all its indexed entries.
+
+```
+DELETE /api/knowledge-sources/{id}
+```
+
+<CodeGroup>
+
+```bash cURL
+curl -X DELETE https://api.snapserve.ai/api/knowledge-sources/ks_abc123 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+await fetch('https://api.snapserve.ai/api/knowledge-sources/ks_abc123', {
+  method: 'DELETE',
+  headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+});
+```
+
+```python Python
+import requests
+
+requests.delete(
+    'https://api.snapserve.ai/api/knowledge-sources/ks_abc123',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'}
+)
+```
+
+</CodeGroup>
+
+Returns `204 No Content` on success.
+
+---
+
+## Add Entry
+
+Manually add a single text entry to a knowledge source — useful for adding individual policy statements, product facts, or Q&A pairs without uploading a full document.
+
+```
+POST /api/knowledge-sources/{id}/entries
+```
+
+**Request Body**
+
+| Field     | Type   | Required | Description                                   |
+|-----------|--------|----------|-----------------------------------------------|
+| `content` | string | Yes      | The text content of this knowledge entry      |
+| `title`   | string | No       | Optional display title for the entry          |
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.snapserve.ai/api/knowledge-sources/ks_abc123/entries \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "content": "Our refund policy allows returns within 30 days of purchase, no questions asked.",
+    "title": "Refund Policy"
+  }'
+```
+
+```javascript Node.js
+const response = await fetch(
+  'https://api.snapserve.ai/api/knowledge-sources/ks_abc123/entries',
+  {
+    method: 'POST',
+    headers: {
+      'Authorization': 'Bearer YOUR_API_KEY',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      content: 'Our refund policy allows returns within 30 days of purchase, no questions asked.',
+      title: 'Refund Policy'
+    })
+  }
+);
+
+const { entry } = await response.json();
+console.log('Entry created:', entry.id);
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    'https://api.snapserve.ai/api/knowledge-sources/ks_abc123/entries',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'},
+    json={
+        'content': 'Our refund policy allows returns within 30 days of purchase, no questions asked.',
+        'title': 'Refund Policy'
+    }
+)
+
+print('Entry ID:', response.json()['entry']['id'])
+```
+
+</CodeGroup>
+
+---
+
+## Update Entry
+
+Edit the content or title of an existing knowledge entry.
+
+```
+PATCH /api/knowledge-sources/{id}/entries/{entryId}
+```
+
+<CodeGroup>
+
+```bash cURL
+curl -X PATCH https://api.snapserve.ai/api/knowledge-sources/ks_abc123/entries/ent_456 \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"content": "Our refund policy allows returns within 60 days of purchase."}'
+```
+
+```javascript Node.js
+const response = await fetch(
+  'https://api.snapserve.ai/api/knowledge-sources/ks_abc123/entries/ent_456',
+  {
+    method: 'PATCH',
+    headers: {
+      'Authorization': 'Bearer YOUR_API_KEY',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      content: 'Our refund policy allows returns within 60 days of purchase.'
+    })
+  }
+);
+
+const { entry } = await response.json();
+console.log('Updated entry:', entry.id);
+```
+
+```python Python
+import requests
+
+response = requests.patch(
+    'https://api.snapserve.ai/api/knowledge-sources/ks_abc123/entries/ent_456',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'},
+    json={'content': 'Our refund policy allows returns within 60 days of purchase.'}
+)
+
+print(response.json()['entry'])
+```
+
+</CodeGroup>
+
+---
+
+## Delete Entry
+
+Remove a single entry from a knowledge source.
+
+```
+DELETE /api/knowledge-sources/{id}/entries/{entryId}
+```
+
+<CodeGroup>
+
+```bash cURL
+curl -X DELETE https://api.snapserve.ai/api/knowledge-sources/ks_abc123/entries/ent_456 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+await fetch(
+  'https://api.snapserve.ai/api/knowledge-sources/ks_abc123/entries/ent_456',
+  {
+    method: 'DELETE',
+    headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+  }
+);
+```
+
+```python Python
+import requests
+
+requests.delete(
+    'https://api.snapserve.ai/api/knowledge-sources/ks_abc123/entries/ent_456',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'}
+)
+```
+
+</CodeGroup>
+
+Returns `204 No Content` on success.
+
+---
+
+## Search Knowledge
+
+Run a semantic similarity search against a knowledge source. Use this to test how your agent will respond to a caller question before going live.
+
+```
+POST /api/knowledge-sources/{id}/search
+```
+
+**Request Body**
+
+| Field   | Type   | Required | Description                                      |
+|---------|--------|----------|--------------------------------------------------|
+| `query` | string | Yes      | Natural language question or search phrase       |
+| `limit` | number | No       | Max number of results to return. Default `5`     |
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.snapserve.ai/api/knowledge-sources/ks_abc123/search \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "refund policy", "limit": 5}'
+```
+
+```javascript Node.js
+const response = await fetch(
+  'https://api.snapserve.ai/api/knowledge-sources/ks_abc123/search',
+  {
+    method: 'POST',
+    headers: {
+      'Authorization': 'Bearer YOUR_API_KEY',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ query: 'refund policy', limit: 5 })
+  }
+);
+
+const { results } = await response.json();
+results.forEach(r => console.log(`[${r.score.toFixed(2)}] ${r.title}: ${r.content}`));
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    'https://api.snapserve.ai/api/knowledge-sources/ks_abc123/search',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'},
+    json={'query': 'refund policy', 'limit': 5}
+)
+
+for result in response.json()['results']:
+    print(f"[{result['score']:.2f}] {result['title']}: {result['content'][:80]}...")
+```
+
+</CodeGroup>
+
+**Response**
+
+```json
+{
+  "results": [
+    {
+      "entryId": "ent_456",
+      "title": "Refund Policy",
+      "content": "Our refund policy allows returns within 30 days of purchase, no questions asked.",
+      "score": 0.97
+    },
+    {
+      "entryId": "ent_789",
+      "title": "Exchange Policy",
+      "content": "Exchanges are accepted within 60 days with proof of purchase.",
+      "score": 0.71
+    }
+  ]
+}
+```

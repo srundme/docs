@@ -1,0 +1,577 @@
+---
+title: "Campaigns API — Bulk Outbound Dialing"
+sidebarTitle: "Campaigns"
+description: "REST API for creating outbound calling campaigns, importing leads, starting batches, and monitoring campaign analytics in SnapServe."
+---
+
+The Campaigns API lets you programmatically build and run large-scale outbound calling programs. Create a campaign, import a lead list, divide it into batches, and launch each batch — all from your own systems. Real-time analytics endpoints let you monitor progress and pull per-lead outcomes as calls complete.
+
+## Authentication
+
+All requests require your API key in the `Authorization` header:
+
+```
+Authorization: Bearer YOUR_API_KEY
+```
+
+Base URL: `https://api.snapserve.ai/api`
+
+---
+
+## List Campaigns
+
+Retrieve all campaigns in your account.
+
+```
+GET /api/campaigns
+```
+
+<CodeGroup>
+
+```bash cURL
+curl https://api.snapserve.ai/api/campaigns \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const response = await fetch('https://api.snapserve.ai/api/campaigns', {
+  headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+});
+
+const { campaigns } = await response.json();
+campaigns.forEach(c => console.log(c.id, c.name, c.status));
+```
+
+```python Python
+import requests
+
+response = requests.get(
+    'https://api.snapserve.ai/api/campaigns',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'}
+)
+
+for campaign in response.json()['campaigns']:
+    print(campaign['id'], campaign['name'], campaign['status'])
+```
+
+</CodeGroup>
+
+**Response**
+
+```json
+{
+  "campaigns": [
+    {
+      "id": "cmp_123",
+      "name": "Q4 Outreach",
+      "agentId": "agt_123",
+      "status": "active",
+      "totalLeads": 850,
+      "createdAt": "2025-06-01T09:00:00Z"
+    }
+  ]
+}
+```
+
+---
+
+## Create Campaign
+
+Create a new outbound calling campaign with calling-hours windows, retry logic, and DNC settings.
+
+```
+POST /api/campaigns
+```
+
+**Request Body**
+
+| Field           | Type    | Required | Description                                                                 |
+|-----------------|---------|----------|-----------------------------------------------------------------------------|
+| `name`          | string  | Yes      | Human-readable campaign name                                                |
+| `agentId`       | string  | Yes      | ID of the agent that will handle calls in this campaign                     |
+| `callingHours`  | object  | No       | Restrict dial attempts to defined time windows                              |
+| `retryLogic`    | object  | No       | Control how many times and when SnapServe retries unanswered calls          |
+| `dncEnabled`    | boolean | No       | When `true`, automatically scrubs leads against your DNC list               |
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.snapserve.ai/api/campaigns \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Q4 Outreach",
+    "agentId": "agt_123",
+    "callingHours": {
+      "enabled": true,
+      "windows": [
+        {"day": "monday", "start": "09:00", "end": "17:00"},
+        {"day": "tuesday", "start": "09:00", "end": "17:00"}
+      ]
+    },
+    "retryLogic": { "maxRetries": 2, "retryDelay": 60 },
+    "dncEnabled": true
+  }'
+```
+
+```javascript Node.js
+const response = await fetch('https://api.snapserve.ai/api/campaigns', {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_API_KEY',
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    name: 'Q4 Outreach',
+    agentId: 'agt_123',
+    callingHours: {
+      enabled: true,
+      windows: [
+        { day: 'monday', start: '09:00', end: '17:00' },
+        { day: 'tuesday', start: '09:00', end: '17:00' }
+      ]
+    },
+    retryLogic: { maxRetries: 2, retryDelay: 60, conditions: ['no_answer', 'busy'] },
+    dncEnabled: true
+  })
+});
+
+const { campaign } = await response.json();
+console.log('Created campaign:', campaign.id);
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    'https://api.snapserve.ai/api/campaigns',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'},
+    json={
+        'name': 'Q4 Outreach',
+        'agentId': 'agt_123',
+        'callingHours': {
+            'enabled': True,
+            'windows': [
+                {'day': 'monday', 'start': '09:00', 'end': '17:00'},
+                {'day': 'tuesday', 'start': '09:00', 'end': '17:00'}
+            ]
+        },
+        'retryLogic': {'maxRetries': 2, 'retryDelay': 60, 'conditions': ['no_answer', 'busy']},
+        'dncEnabled': True
+    }
+)
+
+campaign = response.json()['campaign']
+print('Created:', campaign['id'])
+```
+
+</CodeGroup>
+
+**`callingHours` object**
+
+```json
+{
+  "enabled": true,
+  "windows": [
+    { "day": "monday", "start": "09:00", "end": "17:00" },
+    { "day": "wednesday", "start": "10:00", "end": "15:00" }
+  ]
+}
+```
+
+**`retryLogic` object**
+
+```json
+{
+  "maxRetries": 2,
+  "retryDelay": 60,
+  "conditions": ["no_answer", "busy"]
+}
+```
+
+`retryDelay` is expressed in minutes. `conditions` accepts `no_answer`, `busy`, and `failed`.
+
+---
+
+## Import Lead List
+
+Upload a CSV file or JSON array of leads into a campaign. Each lead must include a `phone` field; all other fields become custom variables available to your agent.
+
+```
+POST /api/campaigns/{id}/import-leads
+```
+
+<Tip>
+  Download a CSV template with `GET /api/campaigns/{id}/csv-template` to see the exact column format expected for your campaign's disposition schema. This ensures custom fields are correctly mapped during import.
+</Tip>
+
+**Multipart file upload (CSV)**
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.snapserve.ai/api/campaigns/cmp_123/import-leads \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -F "file=@leads.csv"
+```
+
+```javascript Node.js
+import { readFileSync } from 'fs';
+
+const form = new FormData();
+form.append('file', new Blob([readFileSync('leads.csv')], { type: 'text/csv' }), 'leads.csv');
+
+const response = await fetch(
+  'https://api.snapserve.ai/api/campaigns/cmp_123/import-leads',
+  {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer YOUR_API_KEY' },
+    body: form
+  }
+);
+
+const { imported, duplicates, errors } = await response.json();
+console.log(`Imported: ${imported}, Duplicates: ${duplicates}, Errors: ${errors}`);
+```
+
+```python Python
+import requests
+
+with open('leads.csv', 'rb') as f:
+    response = requests.post(
+        'https://api.snapserve.ai/api/campaigns/cmp_123/import-leads',
+        headers={'Authorization': 'Bearer YOUR_API_KEY'},
+        files={'file': ('leads.csv', f, 'text/csv')}
+    )
+
+result = response.json()
+print(f"Imported {result['imported']} leads, {result['errors']} errors")
+```
+
+</CodeGroup>
+
+**JSON array upload**
+
+```bash
+curl -X POST https://api.snapserve.ai/api/campaigns/cmp_123/import-leads \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '[
+    {"phone": "+14155550101", "name": "Alice Johnson", "plan": "enterprise"},
+    {"phone": "+14155550102", "name": "Bob Smith", "plan": "starter"}
+  ]'
+```
+
+**Response**
+
+```json
+{
+  "imported": 248,
+  "duplicates": 3,
+  "errors": 1,
+  "totalLeads": 850
+}
+```
+
+---
+
+## List Batches
+
+List all batches created within a campaign.
+
+```
+GET /api/campaigns/{id}/batches
+```
+
+<CodeGroup>
+
+```bash cURL
+curl https://api.snapserve.ai/api/campaigns/cmp_123/batches \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const response = await fetch(
+  'https://api.snapserve.ai/api/campaigns/cmp_123/batches',
+  { headers: { 'Authorization': 'Bearer YOUR_API_KEY' } }
+);
+
+const { batches } = await response.json();
+batches.forEach(b => console.log(b.id, b.status, b.leadCount));
+```
+
+```python Python
+import requests
+
+response = requests.get(
+    'https://api.snapserve.ai/api/campaigns/cmp_123/batches',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'}
+)
+
+for batch in response.json()['batches']:
+    print(batch['id'], batch['status'], batch['leadCount'])
+```
+
+</CodeGroup>
+
+---
+
+## Create Batch
+
+Divide your imported leads into a manageable batch for controlled dialing.
+
+```
+POST /api/campaigns/{id}/batches
+```
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.snapserve.ai/api/campaigns/cmp_123/batches \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Batch 1 — Monday Wave", "leadCount": 200}'
+```
+
+```javascript Node.js
+const response = await fetch(
+  'https://api.snapserve.ai/api/campaigns/cmp_123/batches',
+  {
+    method: 'POST',
+    headers: {
+      'Authorization': 'Bearer YOUR_API_KEY',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ name: 'Batch 1 — Monday Wave', leadCount: 200 })
+  }
+);
+
+const { batch } = await response.json();
+console.log('Batch created:', batch.id);
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    'https://api.snapserve.ai/api/campaigns/cmp_123/batches',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'},
+    json={'name': 'Batch 1 — Monday Wave', 'leadCount': 200}
+)
+
+print('Batch created:', response.json()['batch']['id'])
+```
+
+</CodeGroup>
+
+---
+
+## Start Batch
+
+Launch dialing for a specific batch. SnapServe begins placing outbound calls immediately, respecting any `callingHours` restrictions defined on the campaign.
+
+```
+POST /api/campaigns/{id}/batches/{batchId}/start
+```
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.snapserve.ai/api/campaigns/cmp_123/batches/batch_456/start \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const response = await fetch(
+  'https://api.snapserve.ai/api/campaigns/cmp_123/batches/batch_456/start',
+  {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+  }
+);
+
+const result = await response.json();
+console.log('Batch status:', result.batch.status);
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    'https://api.snapserve.ai/api/campaigns/cmp_123/batches/batch_456/start',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'}
+)
+
+print('Batch status:', response.json()['batch']['status'])
+```
+
+</CodeGroup>
+
+**Response**
+
+```json
+{
+  "batch": {
+    "id": "batch_456",
+    "status": "running",
+    "startedAt": "2025-07-01T09:00:00Z",
+    "leadCount": 200
+  }
+}
+```
+
+---
+
+## Campaign Analytics
+
+Retrieve aggregate performance metrics for a campaign.
+
+```
+GET /api/campaigns/{id}/analytics
+```
+
+<CodeGroup>
+
+```bash cURL
+curl https://api.snapserve.ai/api/campaigns/cmp_123/analytics \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const response = await fetch(
+  'https://api.snapserve.ai/api/campaigns/cmp_123/analytics',
+  { headers: { 'Authorization': 'Bearer YOUR_API_KEY' } }
+);
+
+const stats = await response.json();
+console.log(`Conversion rate: ${(stats.conversionRate * 100).toFixed(1)}%`);
+```
+
+```python Python
+import requests
+
+stats = requests.get(
+    'https://api.snapserve.ai/api/campaigns/cmp_123/analytics',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'}
+).json()
+
+print(f"Dialed: {stats['dialed']}/{stats['totalLeads']}")
+print(f"Conversion rate: {stats['conversionRate']:.0%}")
+```
+
+</CodeGroup>
+
+**Response**
+
+```json
+{
+  "totalLeads": 850,
+  "dialed": 612,
+  "connected": 480,
+  "completed": 441,
+  "failed": 132,
+  "conversionRate": 0.52,
+  "avgDurationSeconds": 87
+}
+```
+
+| Field                | Description                                               |
+|----------------------|-----------------------------------------------------------|
+| `totalLeads`         | Total leads imported into the campaign                    |
+| `dialed`             | Number of dial attempts made                              |
+| `connected`          | Calls answered by a live person                           |
+| `completed`          | Calls that reached a disposition outcome                  |
+| `failed`             | Calls that did not connect after all retry attempts       |
+| `conversionRate`     | Ratio of completed to connected calls                     |
+| `avgDurationSeconds` | Mean duration of connected calls                          |
+
+---
+
+## Get Lead Detail
+
+Fetch the current status, disposition, and metadata for a single lead.
+
+```
+GET /api/campaigns/{id}/leads/{leadId}
+```
+
+<CodeGroup>
+
+```bash cURL
+curl https://api.snapserve.ai/api/campaigns/cmp_123/leads/lead_789 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const response = await fetch(
+  'https://api.snapserve.ai/api/campaigns/cmp_123/leads/lead_789',
+  { headers: { 'Authorization': 'Bearer YOUR_API_KEY' } }
+);
+
+const { lead } = await response.json();
+console.log(lead.phone, lead.disposition, lead.callCount);
+```
+
+```python Python
+import requests
+
+response = requests.get(
+    'https://api.snapserve.ai/api/campaigns/cmp_123/leads/lead_789',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'}
+)
+
+lead = response.json()['lead']
+print(lead['phone'], lead['disposition'], lead['callCount'])
+```
+
+</CodeGroup>
+
+---
+
+## Update Lead
+
+Update a lead's custom fields or mark it as DNC.
+
+```
+PATCH /api/campaigns/{id}/leads/{leadId}
+```
+
+<CodeGroup>
+
+```bash cURL
+curl -X PATCH https://api.snapserve.ai/api/campaigns/cmp_123/leads/lead_789 \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"dnc": true, "notes": "Customer requested no further contact"}'
+```
+
+```javascript Node.js
+const response = await fetch(
+  'https://api.snapserve.ai/api/campaigns/cmp_123/leads/lead_789',
+  {
+    method: 'PATCH',
+    headers: {
+      'Authorization': 'Bearer YOUR_API_KEY',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ dnc: true, notes: 'Customer requested no further contact' })
+  }
+);
+
+const { lead } = await response.json();
+console.log('Updated lead DNC status:', lead.dnc);
+```
+
+```python Python
+import requests
+
+response = requests.patch(
+    'https://api.snapserve.ai/api/campaigns/cmp_123/leads/lead_789',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'},
+    json={'dnc': True, 'notes': 'Customer requested no further contact'}
+)
+
+print(response.json()['lead'])
+```
+
+</CodeGroup>

@@ -1,0 +1,319 @@
+---
+title: "Analytics API — Call Metrics and Performance Reports"
+sidebarTitle: "Analytics"
+description: "REST API for accessing SnapServe dashboard statistics, call volume charts, status breakdowns, and per-agent performance metrics."
+---
+
+The Analytics API gives you programmatic access to the same metrics shown in the SnapServe dashboard — call volumes, success rates, latency averages, and per-agent performance breakdowns. Pull this data into your own BI tools, build custom reporting dashboards, or set up automated alerting when key metrics fall outside acceptable ranges.
+
+## Authentication
+
+All requests require your API key in the `Authorization` header:
+
+```
+Authorization: Bearer YOUR_API_KEY
+```
+
+Base URL: `https://api.snapserve.ai/api`
+
+---
+
+## Dashboard Stats
+
+Retrieve a high-level snapshot of your account — total agents, today's call volume, success rate, and average call duration.
+
+```
+GET /api/analytics/dashboard
+```
+
+<CodeGroup>
+
+```bash cURL
+curl https://api.snapserve.ai/api/analytics/dashboard \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const response = await fetch('https://api.snapserve.ai/api/analytics/dashboard', {
+  headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+});
+
+const stats = await response.json();
+console.log(`Agents: ${stats.agentsCount}`);
+console.log(`Calls today: ${stats.callsToday}`);
+console.log(`Success rate: ${(stats.successRate * 100).toFixed(1)}%`);
+console.log(`Avg duration: ${stats.avgDurationSeconds}s`);
+```
+
+</CodeGroup>
+
+**Response**
+
+```json
+{
+  "agentsCount": 5,
+  "callsToday": 142,
+  "successRate": 0.87,
+  "avgDurationSeconds": 95
+}
+```
+
+| Field                | Description                                              |
+|----------------------|----------------------------------------------------------|
+| `agentsCount`        | Total number of active agents in your account            |
+| `callsToday`         | Number of calls placed or received today (UTC)           |
+| `successRate`        | Proportion of calls with a `completed` disposition       |
+| `avgDurationSeconds` | Mean call duration across all calls today                |
+
+---
+
+## Recent Calls
+
+Return the most recent N calls with their status, duration, and agent.
+
+```
+GET /api/analytics/calls/recent
+```
+
+**Query Parameters**
+
+| Parameter | Type   | Default | Description                           |
+|-----------|--------|---------|---------------------------------------|
+| `limit`   | number | `20`    | Number of recent calls to return      |
+
+<CodeGroup>
+
+```bash cURL
+curl "https://api.snapserve.ai/api/analytics/calls/recent?limit=10" \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const response = await fetch(
+  'https://api.snapserve.ai/api/analytics/calls/recent?limit=10',
+  { headers: { 'Authorization': 'Bearer YOUR_API_KEY' } }
+);
+
+const { calls } = await response.json();
+calls.forEach(c =>
+  console.log(`[${c.status}] ${c.from} → ${c.durationSeconds}s`)
+);
+```
+
+</CodeGroup>
+
+**Response**
+
+```json
+{
+  "calls": [
+    {
+      "callId": "call_abc123",
+      "agentId": "agt_001",
+      "direction": "inbound",
+      "from": "+14155550100",
+      "status": "completed",
+      "durationSeconds": 112,
+      "startedAt": "2025-07-01T14:22:00Z"
+    },
+    {
+      "callId": "call_def456",
+      "agentId": "agt_002",
+      "direction": "outbound",
+      "to": "+14155550200",
+      "status": "failed",
+      "durationSeconds": 0,
+      "startedAt": "2025-07-01T14:20:00Z"
+    }
+  ]
+}
+```
+
+---
+
+## Calls by Status Breakdown
+
+Get a count of all calls grouped by their final status. Use this to quickly spot increases in failed or transferred calls.
+
+```
+GET /api/analytics/calls/by-status
+```
+
+<CodeGroup>
+
+```bash cURL
+curl https://api.snapserve.ai/api/analytics/calls/by-status \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const response = await fetch(
+  'https://api.snapserve.ai/api/analytics/calls/by-status',
+  { headers: { 'Authorization': 'Bearer YOUR_API_KEY' } }
+);
+
+const breakdown = await response.json();
+const total = breakdown.completed + breakdown.failed + breakdown.transferred;
+console.log(`Total: ${total}`);
+console.log(`Completed: ${breakdown.completed} (${(breakdown.completed / total * 100).toFixed(1)}%)`);
+console.log(`Failed: ${breakdown.failed}`);
+console.log(`Transferred: ${breakdown.transferred}`);
+```
+
+</CodeGroup>
+
+**Response**
+
+```json
+{
+  "completed": 1240,
+  "failed": 87,
+  "transferred": 23
+}
+```
+
+---
+
+## Daily Call Volume
+
+Fetch day-by-day call counts for a date range. Use this to plot a call volume chart or calculate week-over-week trends.
+
+```
+GET /api/analytics/calls/daily
+```
+
+**Query Parameters**
+
+| Parameter | Type   | Required | Description                           |
+|-----------|--------|----------|---------------------------------------|
+| `from`    | string | Yes      | Start date in `YYYY-MM-DD` format     |
+| `to`      | string | Yes      | End date in `YYYY-MM-DD` format       |
+
+<Tip>
+  Poll `GET /api/analytics/calls/daily` with a weekly range to build a custom reporting dashboard. Use the `from` and `to` query params for flexible date filtering — for example, rolling 7-day windows or month-to-date comparisons.
+</Tip>
+
+<CodeGroup>
+
+```bash cURL
+curl "https://api.snapserve.ai/api/analytics/calls/daily?from=2025-06-24&to=2025-07-01" \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const params = new URLSearchParams({ from: '2025-06-24', to: '2025-07-01' });
+
+const response = await fetch(
+  `https://api.snapserve.ai/api/analytics/calls/daily?${params}`,
+  { headers: { 'Authorization': 'Bearer YOUR_API_KEY' } }
+);
+
+const { daily } = await response.json();
+
+// Log a simple ASCII chart
+daily.forEach(d => {
+  const bar = '█'.repeat(Math.round(d.count / 10));
+  console.log(`${d.date}  ${bar} ${d.count} (${d.successCount} success)`);
+});
+```
+
+</CodeGroup>
+
+**Response**
+
+```json
+{
+  "daily": [
+    { "date": "2025-06-24", "count": 118, "successCount": 103 },
+    { "date": "2025-06-25", "count": 134, "successCount": 119 },
+    { "date": "2025-06-26", "count": 97,  "successCount": 81  },
+    { "date": "2025-06-27", "count": 142, "successCount": 128 },
+    { "date": "2025-06-28", "count": 155, "successCount": 138 },
+    { "date": "2025-06-29", "count": 22,  "successCount": 20  },
+    { "date": "2025-06-30", "count": 18,  "successCount": 16  },
+    { "date": "2025-07-01", "count": 142, "successCount": 124 }
+  ]
+}
+```
+
+| Field          | Description                                              |
+|----------------|----------------------------------------------------------|
+| `date`         | Calendar date in `YYYY-MM-DD` format                     |
+| `count`        | Total number of calls on this date                       |
+| `successCount` | Number of calls with a `completed` status on this date   |
+
+---
+
+## Per-Agent Analytics
+
+Get detailed performance metrics for a single agent, including call volume, success rate, and component-level latency averages for STT, LLM, and TTS.
+
+```
+GET /api/analytics/agents/{id}
+```
+
+<CodeGroup>
+
+```bash cURL
+curl https://api.snapserve.ai/api/analytics/agents/agt_123 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const response = await fetch(
+  'https://api.snapserve.ai/api/analytics/agents/agt_123',
+  { headers: { 'Authorization': 'Bearer YOUR_API_KEY' } }
+);
+
+const stats = await response.json();
+const totalLatency = stats.avgSttLatencyMs + stats.avgLlmLatencyMs + stats.avgTtsLatencyMs;
+
+console.log(`Agent: ${stats.agentId}`);
+console.log(`Total calls: ${stats.callsTotal}`);
+console.log(`Success rate: ${(stats.successRate * 100).toFixed(1)}%`);
+console.log(`Avg duration: ${stats.avgDurationSeconds}s`);
+console.log(`Pipeline latency: ${totalLatency}ms total`);
+console.log(`  STT: ${stats.avgSttLatencyMs}ms`);
+console.log(`  LLM: ${stats.avgLlmLatencyMs}ms`);
+console.log(`  TTS: ${stats.avgTtsLatencyMs}ms`);
+```
+
+```python Python
+import requests
+
+agent_id = 'agt_123'
+
+stats = requests.get(
+    f'https://api.snapserve.ai/api/analytics/agents/{agent_id}',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'}
+).json()
+
+print(f"Success rate: {stats['successRate']:.0%}")
+print(f"Avg total latency: {stats['avgSttLatencyMs'] + stats['avgLlmLatencyMs'] + stats['avgTtsLatencyMs']}ms")
+```
+
+</CodeGroup>
+
+**Response**
+
+```json
+{
+  "agentId": "agt_123",
+  "callsTotal": 450,
+  "successRate": 0.91,
+  "avgDurationSeconds": 88,
+  "avgSttLatencyMs": 210,
+  "avgLlmLatencyMs": 380,
+  "avgTtsLatencyMs": 180
+}
+```
+
+| Field                | Description                                                      |
+|----------------------|------------------------------------------------------------------|
+| `agentId`            | The agent this report covers                                     |
+| `callsTotal`         | Total calls handled by this agent                                |
+| `successRate`        | Proportion of calls reaching a `completed` disposition           |
+| `avgDurationSeconds` | Mean conversation duration in seconds                            |
+| `avgSttLatencyMs`    | Mean speech-to-text transcription latency in milliseconds        |
+| `avgLlmLatencyMs`    | Mean LLM response generation latency in milliseconds             |
+| `avgTtsLatencyMs`    | Mean text-to-speech synthesis latency in milliseconds            |

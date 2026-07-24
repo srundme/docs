@@ -1,0 +1,118 @@
+---
+title: "Real-Time Vision AI: Camera and Screen Analysis"
+sidebarTitle: "Vision"
+description: "SnapServe's Vision pipeline lets your voice agents analyze live camera frames and screen shares in real time using the analyze_image function call."
+---
+
+SnapServe's Vision capability turns your voice agent into a **seeing and speaking** assistant. During an active call, your agent can inspect live video frames — from the caller's front or rear camera, or a screen share — and speak about exactly what it observes. No file uploads, no manual review: the agent calls `analyze_image` as a tool, receives a structured description from a vision-capable LLM, and responds in natural speech within the same conversational turn.
+
+Use Vision to guide users through visual problems, review documents together, or deliver real-time analysis of anything the caller can point a camera at.
+
+---
+
+## How Vision Works
+
+The Vision pipeline runs entirely within an active SnapServe call session:
+
+<Steps>
+  <Step title="Caller shares video">
+    The caller opens the webcall widget and enables their camera or starts a screen share. The browser streams video frames to SnapServe over the same WebSocket connection used for audio.
+  </Step>
+  <Step title="Agent detects visual context need">
+    Based on the conversation — a phrase like "look at this" or "can you see my screen?" — the agent's LLM decides to invoke the `analyze_image` tool. SnapServe captures the current frame from the caller's video stream.
+  </Step>
+  <Step title="Frame sent to vision LLM">
+    The captured frame is passed to a vision-capable LLM (GPT-4o or Gemini 1.5 Flash/Pro). The LLM returns a detailed description or answer to the agent's implicit question about the image.
+  </Step>
+  <Step title="Agent speaks the insight">
+    The vision result is injected into the agent's context. The agent synthesizes a natural spoken response and delivers it via TTS — the caller hears the analysis within the same conversational flow.
+  </Step>
+</Steps>
+
+---
+
+## Enabling Vision
+
+Vision is configured at the **agent level**. To enable it:
+
+1. Open your agent's settings → **Advanced → Vision**.
+2. Toggle **Enable Vision** on.
+3. Ensure your agent uses a **vision-capable LLM**: `gpt-4o`, `gemini-1.5-flash`, `gemini-1.5-pro`, or `gemini-2.5-flash`.
+4. Save and republish your agent.
+
+When Vision is enabled, the **webcall widget automatically shows camera and screen share controls** to the caller — no additional frontend configuration required. Callers can switch between front camera, rear camera, and screen share at any point during the call.
+
+<Tip>
+  Use **Gemini 2.5 Flash Live** for the lowest combined audio and vision latency. Its native multimodal architecture processes audio and visual streams in parallel, reducing the gap between "look at this" and the agent's spoken response.
+</Tip>
+
+---
+
+## The `analyze_image` Tool
+
+Your agent's LLM automatically invokes `analyze_image` when it determines visual context would help answer the caller's question. You don't need to wire up any function calling manually — SnapServe registers the tool automatically when Vision is enabled.
+
+You can encourage (or require) visual analysis in your system prompt:
+
+```text
+You are a visual inspection assistant for Apex Field Services.
+When the caller describes a physical issue or says "look at this" / "can you see",
+immediately call analyze_image and describe exactly what you observe.
+Focus on: visible damage, component labels, error codes, and anomalies.
+If the image is blurry or unclear, ask the caller to reposition the camera.
+```
+
+The tool returns a structured description that the agent can reason about — comparing observations to known issues, cross-referencing a knowledge base, or escalating based on what it sees.
+
+---
+
+## Use Cases
+
+<CardGroup cols={2}>
+  <Card title="Visual Inspection Support" icon="magnifying-glass">
+    Walk field technicians through equipment diagnostics by analyzing what the camera sees — identifying fault codes, worn components, or incorrect configurations in real time.
+  </Card>
+  <Card title="Document Review" icon="file-magnifying-glass">
+    Review contracts, invoices, ID documents, or forms together with the caller. The agent reads values, flags anomalies, and guides the caller to the right sections.
+  </Card>
+  <Card title="Screen Troubleshooting" icon="desktop">
+    Guide users through software issues by analyzing their screen share. The agent sees error messages, UI state, and configuration screens — no screenshotting or ticket submission required.
+  </Card>
+  <Card title="Real Estate Virtual Tours" icon="house">
+    Let potential buyers walk through a property while your agent provides commentary, answers questions about what it sees, and captures interest data via dispositions.
+  </Card>
+  <Card title="Medical Image Discussion" icon="stethoscope">
+    Enable preliminary triage conversations where callers show images of visible symptoms or test results. Always pair with appropriate medical disclaimers and regulatory compliance measures.
+  </Card>
+  <Card title="Retail & E-Commerce Returns" icon="bag-shopping">
+    Let customers show the damaged or incorrect item on camera. The agent confirms the issue visually, captures it in the call record, and initiates the return flow — reducing back-and-forth.
+  </Card>
+</CardGroup>
+
+---
+
+## Vision in the Webcall Widget
+
+When you enable Vision on an agent, the embedded webcall widget automatically surfaces the following controls to callers:
+
+| Control | Description |
+|---------|-------------|
+| **Camera toggle** | Enable or disable video. Defaults to off — the caller opts in. |
+| **Front / Rear camera switch** | Switch between device cameras (mobile) |
+| **Screen share** | Share a specific browser tab, window, or entire screen |
+| **Stop sharing** | Immediately stop video stream |
+
+The caller's video is never recorded or stored by SnapServe. Frames are captured in memory, analyzed, and discarded. Only the LLM's text description is retained in the call transcript.
+
+<Note>
+  Vision analysis is billed as part of your LLM provider's vision token pricing — GPT-4o or Gemini image tokens — separate from SnapServe's orchestration fee. Refer to your LLM provider's pricing page for per-image token costs. A typical frame analysis costs 200–800 vision tokens depending on image complexity.
+</Note>
+
+---
+
+## Privacy and Data Handling
+
+- **No video storage**: SnapServe captures frames in memory only. Video is never written to disk or object storage.
+- **Frame-on-demand**: Frames are captured only when `analyze_image` is invoked — not continuously.
+- **Caller consent**: The webcall widget requires explicit caller action to enable the camera or screen share. Video is never activated passively.
+- **Transcript only**: The call record stores the LLM's text description of the image, not the image itself.

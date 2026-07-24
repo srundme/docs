@@ -1,0 +1,844 @@
+---
+title: "Scheduling API — Calendars, Slots, and Bookings"
+sidebarTitle: "Scheduling"
+description: "REST API for managing calendars, event types, availability windows, and bookings in SnapServe's built-in scheduling engine."
+---
+
+The Scheduling API lets you manage calendars, set availability, and handle bookings programmatically. Your agents can book appointments in real time during calls using the same engine you configure here. Public endpoints allow unauthenticated slot queries and booking creation — use them to embed scheduling flows directly on your website without exposing your API key.
+
+## Authentication
+
+Admin endpoints require your API key in the `Authorization` header:
+
+```
+Authorization: Bearer YOUR_API_KEY
+```
+
+**Public endpoints** do not require authentication and can be called directly from a browser or client-side code.
+
+Base URL: `https://api.snapserve.ai/api`
+
+---
+
+## Admin Endpoints
+
+### List Calendars
+
+```
+GET /api/scheduling/calendars
+```
+
+<CodeGroup>
+
+```bash cURL
+curl https://api.snapserve.ai/api/scheduling/calendars \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const response = await fetch('https://api.snapserve.ai/api/scheduling/calendars', {
+  headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+});
+
+const { calendars } = await response.json();
+calendars.forEach(c => console.log(c.id, c.name, c.timezone));
+```
+
+```python Python
+import requests
+
+response = requests.get(
+    'https://api.snapserve.ai/api/scheduling/calendars',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'}
+)
+
+for cal in response.json()['calendars']:
+    print(cal['id'], cal['name'], cal['timezone'])
+```
+
+</CodeGroup>
+
+---
+
+### Create Calendar
+
+```
+POST /api/scheduling/calendars
+```
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.snapserve.ai/api/scheduling/calendars \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Sales Team",
+    "timezone": "America/New_York",
+    "description": "Demo booking calendar for the sales team"
+  }'
+```
+
+```javascript Node.js
+const response = await fetch('https://api.snapserve.ai/api/scheduling/calendars', {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_API_KEY',
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    name: 'Sales Team',
+    timezone: 'America/New_York',
+    description: 'Demo booking calendar for the sales team'
+  })
+});
+
+const { calendar } = await response.json();
+console.log('Created calendar:', calendar.id);
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    'https://api.snapserve.ai/api/scheduling/calendars',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'},
+    json={
+        'name': 'Sales Team',
+        'timezone': 'America/New_York',
+        'description': 'Demo booking calendar for the sales team'
+    }
+)
+
+print('Created:', response.json()['calendar']['id'])
+```
+
+</CodeGroup>
+
+---
+
+### Get, Update, and Delete a Calendar
+
+```
+GET    /api/scheduling/calendars/{id}
+PATCH  /api/scheduling/calendars/{id}
+DELETE /api/scheduling/calendars/{id}
+```
+
+<CodeGroup>
+
+```bash cURL
+# Get
+curl https://api.snapserve.ai/api/scheduling/calendars/cal_123 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+
+# Update
+curl -X PATCH https://api.snapserve.ai/api/scheduling/calendars/cal_123 \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Sales Team (East)"}'
+
+# Delete
+curl -X DELETE https://api.snapserve.ai/api/scheduling/calendars/cal_123 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+// Get
+const cal = await fetch(
+  'https://api.snapserve.ai/api/scheduling/calendars/cal_123',
+  { headers: { 'Authorization': 'Bearer YOUR_API_KEY' } }
+).then(r => r.json());
+
+// Update
+await fetch('https://api.snapserve.ai/api/scheduling/calendars/cal_123', {
+  method: 'PATCH',
+  headers: { 'Authorization': 'Bearer YOUR_API_KEY', 'Content-Type': 'application/json' },
+  body: JSON.stringify({ name: 'Sales Team (East)' })
+});
+
+// Delete
+await fetch('https://api.snapserve.ai/api/scheduling/calendars/cal_123', {
+  method: 'DELETE',
+  headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+});
+```
+
+```python Python
+import requests
+
+# Get
+cal = requests.get(
+    'https://api.snapserve.ai/api/scheduling/calendars/cal_123',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'}
+).json()
+
+# Update
+requests.patch(
+    'https://api.snapserve.ai/api/scheduling/calendars/cal_123',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'},
+    json={'name': 'Sales Team (East)'}
+)
+
+# Delete
+requests.delete(
+    'https://api.snapserve.ai/api/scheduling/calendars/cal_123',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'}
+)
+```
+
+</CodeGroup>
+
+---
+
+### List Event Types
+
+```
+GET /api/scheduling/event-types
+```
+
+<CodeGroup>
+
+```bash cURL
+curl https://api.snapserve.ai/api/scheduling/event-types \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const response = await fetch('https://api.snapserve.ai/api/scheduling/event-types', {
+  headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+});
+
+const { eventTypes } = await response.json();
+eventTypes.forEach(et => console.log(et.slug, et.durationMinutes, 'min'));
+```
+
+```python Python
+import requests
+
+response = requests.get(
+    'https://api.snapserve.ai/api/scheduling/event-types',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'}
+)
+
+for et in response.json()['eventTypes']:
+    print(et['slug'], et['durationMinutes'], 'min')
+```
+
+</CodeGroup>
+
+---
+
+### Create Event Type
+
+Define a bookable event type — such as a 30-minute demo or 60-minute onboarding call — and attach it to a calendar.
+
+```
+POST /api/scheduling/event-types
+```
+
+**Request Body**
+
+| Field             | Type    | Required | Description                                                |
+|-------------------|---------|----------|------------------------------------------------------------|
+| `calendarId`      | string  | Yes      | Calendar this event type belongs to                        |
+| `name`            | string  | Yes      | Display name (e.g. `"30-min Demo"`)                        |
+| `durationMinutes` | number  | Yes      | Length of the booking in minutes                           |
+| `bufferBefore`    | number  | No       | Buffer time in minutes before the appointment              |
+| `bufferAfter`     | number  | No       | Buffer time in minutes after the appointment               |
+| `maxPerDay`       | number  | No       | Maximum number of bookings allowed per day                 |
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.snapserve.ai/api/scheduling/event-types \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "calendarId": "cal_123",
+    "name": "30-min Demo",
+    "durationMinutes": 30,
+    "bufferBefore": 10,
+    "bufferAfter": 5,
+    "maxPerDay": 8
+  }'
+```
+
+```javascript Node.js
+const response = await fetch('https://api.snapserve.ai/api/scheduling/event-types', {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_API_KEY',
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    calendarId: 'cal_123',
+    name: '30-min Demo',
+    durationMinutes: 30,
+    bufferBefore: 10,
+    bufferAfter: 5,
+    maxPerDay: 8
+  })
+});
+
+const { eventType } = await response.json();
+console.log('Event type slug:', eventType.slug);
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    'https://api.snapserve.ai/api/scheduling/event-types',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'},
+    json={
+        'calendarId': 'cal_123',
+        'name': '30-min Demo',
+        'durationMinutes': 30,
+        'bufferBefore': 10,
+        'bufferAfter': 5,
+        'maxPerDay': 8
+    }
+)
+
+et = response.json()['eventType']
+print(f"Created event type: {et['id']} (slug: {et['slug']})")
+```
+
+</CodeGroup>
+
+---
+
+### Set Availability Windows
+
+Define the days and times when an event type is bookable.
+
+```
+GET  /api/scheduling/availability
+POST /api/scheduling/availability
+```
+
+**Request Body (POST)**
+
+| Field         | Type   | Required | Description                                           |
+|---------------|--------|----------|-------------------------------------------------------|
+| `eventTypeId` | string | Yes      | Event type to set availability for                    |
+| `dayOfWeek`   | string | Yes      | Day name in lowercase (e.g. `"monday"`)               |
+| `startTime`   | string | Yes      | Start time in `HH:MM` 24-hour format                  |
+| `endTime`     | string | Yes      | End time in `HH:MM` 24-hour format                    |
+| `timezone`    | string | Yes      | IANA timezone (e.g. `"America/New_York"`)             |
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.snapserve.ai/api/scheduling/availability \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "eventTypeId": "evt_123",
+    "dayOfWeek": "monday",
+    "startTime": "09:00",
+    "endTime": "17:00",
+    "timezone": "America/New_York"
+  }'
+```
+
+```javascript Node.js
+const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
+
+for (const day of days) {
+  await fetch('https://api.snapserve.ai/api/scheduling/availability', {
+    method: 'POST',
+    headers: {
+      'Authorization': 'Bearer YOUR_API_KEY',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      eventTypeId: 'evt_123',
+      dayOfWeek: day,
+      startTime: '09:00',
+      endTime: '17:00',
+      timezone: 'America/New_York'
+    })
+  });
+}
+
+console.log('Availability set for Mon–Fri 9am–5pm ET');
+```
+
+```python Python
+import requests
+
+days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday']
+
+for day in days:
+    requests.post(
+        'https://api.snapserve.ai/api/scheduling/availability',
+        headers={'Authorization': 'Bearer YOUR_API_KEY'},
+        json={
+            'eventTypeId': 'evt_123',
+            'dayOfWeek': day,
+            'startTime': '09:00',
+            'endTime': '17:00',
+            'timezone': 'America/New_York'
+        }
+    )
+
+print('Availability set for Mon–Fri')
+```
+
+</CodeGroup>
+
+---
+
+### List and Create Bookings (Admin)
+
+```
+GET  /api/scheduling/bookings
+POST /api/scheduling/bookings
+```
+
+<CodeGroup>
+
+```bash cURL
+# List bookings
+curl "https://api.snapserve.ai/api/scheduling/bookings?from=2025-07-01&to=2025-07-31" \
+  -H "Authorization: Bearer YOUR_API_KEY"
+
+# Create booking (admin)
+curl -X POST https://api.snapserve.ai/api/scheduling/bookings \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "eventTypeId": "evt_123",
+    "start": "2025-07-01T09:00:00Z",
+    "attendee": {"name": "Jane Smith", "email": "jane@example.com", "phone": "+14155550100"}
+  }'
+```
+
+```javascript Node.js
+// List
+const response = await fetch(
+  'https://api.snapserve.ai/api/scheduling/bookings?from=2025-07-01&to=2025-07-31',
+  { headers: { 'Authorization': 'Bearer YOUR_API_KEY' } }
+);
+
+const { bookings } = await response.json();
+console.log(`${bookings.length} bookings in July`);
+```
+
+```python Python
+import requests
+
+# List bookings
+response = requests.get(
+    'https://api.snapserve.ai/api/scheduling/bookings',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'},
+    params={'from': '2025-07-01', 'to': '2025-07-31'}
+)
+
+print(f"{len(response.json()['bookings'])} bookings in July")
+```
+
+</CodeGroup>
+
+---
+
+### Get and Update a Booking (Admin)
+
+```
+GET   /api/scheduling/bookings/{id}
+PATCH /api/scheduling/bookings/{id}
+```
+
+<CodeGroup>
+
+```bash cURL
+# Get
+curl https://api.snapserve.ai/api/scheduling/bookings/bkg_xyz \
+  -H "Authorization: Bearer YOUR_API_KEY"
+
+# Update (e.g. add internal notes)
+curl -X PATCH https://api.snapserve.ai/api/scheduling/bookings/bkg_xyz \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"notes": "VIP customer — assign senior rep"}'
+```
+
+```javascript Node.js
+// Get
+const booking = await fetch(
+  'https://api.snapserve.ai/api/scheduling/bookings/bkg_xyz',
+  { headers: { 'Authorization': 'Bearer YOUR_API_KEY' } }
+).then(r => r.json());
+
+console.log(booking.attendee.name, booking.start);
+
+// Update
+await fetch('https://api.snapserve.ai/api/scheduling/bookings/bkg_xyz', {
+  method: 'PATCH',
+  headers: { 'Authorization': 'Bearer YOUR_API_KEY', 'Content-Type': 'application/json' },
+  body: JSON.stringify({ notes: 'VIP customer — assign senior rep' })
+});
+```
+
+```python Python
+import requests
+
+# Get
+booking = requests.get(
+    'https://api.snapserve.ai/api/scheduling/bookings/bkg_xyz',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'}
+).json()['booking']
+
+print(booking['attendee']['name'], booking['start'])
+
+# Update
+requests.patch(
+    'https://api.snapserve.ai/api/scheduling/bookings/bkg_xyz',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'},
+    json={'notes': 'VIP customer — assign senior rep'}
+)
+```
+
+</CodeGroup>
+
+---
+
+## Public Endpoints
+
+<Info>
+  Public endpoints are unauthenticated and can be called directly from a browser or client-side JavaScript. Use them to build custom booking flows on your website without exposing your API key to end users.
+</Info>
+
+### Get Available Slots
+
+Fetch open time slots for a given event type, date, and timezone. Use this to power a date-picker UI.
+
+```
+GET /api/scheduling/public/slots
+```
+
+**Query Parameters**
+
+| Parameter       | Type   | Required | Description                                    |
+|-----------------|--------|----------|------------------------------------------------|
+| `eventTypeSlug` | string | Yes      | URL slug of the event type                     |
+| `date`          | string | Yes      | Target date in `YYYY-MM-DD` format             |
+| `timezone`      | string | Yes      | IANA timezone for returned slot times          |
+
+<CodeGroup>
+
+```bash cURL
+curl "https://api.snapserve.ai/api/scheduling/public/slots?eventTypeSlug=30-min-demo&date=2025-07-01&timezone=America%2FNew_York"
+```
+
+```javascript Node.js
+// No API key required
+const params = new URLSearchParams({
+  eventTypeSlug: '30-min-demo',
+  date: '2025-07-01',
+  timezone: 'America/New_York'
+});
+
+const response = await fetch(
+  `https://api.snapserve.ai/api/scheduling/public/slots?${params}`
+);
+
+const { slots } = await response.json();
+const available = slots.filter(s => s.available);
+console.log(`${available.length} open slots on 2025-07-01`);
+```
+
+```python Python
+import requests
+
+# No API key required
+response = requests.get(
+    'https://api.snapserve.ai/api/scheduling/public/slots',
+    params={
+        'eventTypeSlug': '30-min-demo',
+        'date': '2025-07-01',
+        'timezone': 'America/New_York'
+    }
+)
+
+slots = response.json()['slots']
+available = [s for s in slots if s['available']]
+print(f"{len(available)} open slots on 2025-07-01")
+```
+
+</CodeGroup>
+
+**Response**
+
+```json
+{
+  "slots": [
+    { "start": "2025-07-01T09:00:00Z", "end": "2025-07-01T09:30:00Z", "available": true },
+    { "start": "2025-07-01T09:30:00Z", "end": "2025-07-01T10:00:00Z", "available": false },
+    { "start": "2025-07-01T10:00:00Z", "end": "2025-07-01T10:30:00Z", "available": true }
+  ]
+}
+```
+
+---
+
+### Get Event Type Info (Public)
+
+Retrieve display information for a public event type by its slug.
+
+```
+GET /api/scheduling/public/event-types/{slug}
+```
+
+<CodeGroup>
+
+```bash cURL
+curl https://api.snapserve.ai/api/scheduling/public/event-types/30-min-demo
+```
+
+```javascript Node.js
+const response = await fetch(
+  'https://api.snapserve.ai/api/scheduling/public/event-types/30-min-demo'
+);
+
+const { eventType } = await response.json();
+console.log(eventType.name, eventType.durationMinutes, 'minutes');
+```
+
+```python Python
+import requests
+
+response = requests.get(
+    'https://api.snapserve.ai/api/scheduling/public/event-types/30-min-demo'
+)
+
+et = response.json()['eventType']
+print(f"{et['name']} — {et['durationMinutes']} minutes")
+```
+
+</CodeGroup>
+
+---
+
+### Create a Booking (Public)
+
+Book a slot for an attendee. No API key required — safe to call from client-side code.
+
+```
+POST /api/scheduling/public/bookings
+```
+
+**Request Body**
+
+| Field              | Type   | Required | Description                                         |
+|--------------------|--------|----------|-----------------------------------------------------|
+| `eventTypeSlug`    | string | Yes      | URL slug of the event type to book                  |
+| `start`            | string | Yes      | Slot start time in ISO 8601 UTC format              |
+| `attendee.name`    | string | Yes      | Full name of the attendee                           |
+| `attendee.email`   | string | Yes      | Attendee email — confirmation will be sent here     |
+| `attendee.phone`   | string | No       | Attendee phone in E.164 format                      |
+| `notes`            | string | No       | Optional message from the attendee                  |
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.snapserve.ai/api/scheduling/public/bookings \
+  -H "Content-Type: application/json" \
+  -d '{
+    "eventTypeSlug": "30-min-demo",
+    "start": "2025-07-01T09:00:00Z",
+    "attendee": {
+      "name": "Jane Smith",
+      "email": "jane@example.com",
+      "phone": "+14155550100"
+    },
+    "notes": "Looking forward to learning about the enterprise plan."
+  }'
+```
+
+```javascript Node.js
+// No API key required
+const response = await fetch(
+  'https://api.snapserve.ai/api/scheduling/public/bookings',
+  {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      eventTypeSlug: '30-min-demo',
+      start: '2025-07-01T09:00:00Z',
+      attendee: {
+        name: 'Jane Smith',
+        email: 'jane@example.com',
+        phone: '+14155550100'
+      },
+      notes: 'Looking forward to learning about the enterprise plan.'
+    })
+  }
+);
+
+const { booking } = await response.json();
+console.log('Booking ID:', booking.id);
+console.log('Manage token:', booking.token); // Use for reschedule / cancel
+```
+
+```python Python
+import requests
+
+# No API key required
+response = requests.post(
+    'https://api.snapserve.ai/api/scheduling/public/bookings',
+    json={
+        'eventTypeSlug': '30-min-demo',
+        'start': '2025-07-01T09:00:00Z',
+        'attendee': {
+            'name': 'Jane Smith',
+            'email': 'jane@example.com',
+            'phone': '+14155550100'
+        },
+        'notes': 'Looking forward to learning about the enterprise plan.'
+    }
+)
+
+booking = response.json()['booking']
+print(f"Booking {booking['id']} confirmed for {booking['start']}")
+print(f"Management token: {booking['token']}")
+```
+
+</CodeGroup>
+
+**Response**
+
+```json
+{
+  "booking": {
+    "id": "bkg_xyz456",
+    "eventType": "30-min Demo",
+    "start": "2025-07-01T09:00:00Z",
+    "end": "2025-07-01T09:30:00Z",
+    "attendee": {
+      "name": "Jane Smith",
+      "email": "jane@example.com"
+    },
+    "status": "confirmed",
+    "token": "booking_token_abc123",
+    "createdAt": "2025-06-28T15:00:00Z"
+  }
+}
+```
+
+<Note>
+  The `token` in the response is a single-use management token. Pass it to the reschedule and cancel endpoints so attendees can self-manage their bookings without needing an account.
+</Note>
+
+---
+
+### Reschedule a Booking (Public)
+
+```
+POST /api/scheduling/public/bookings/reschedule
+```
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.snapserve.ai/api/scheduling/public/bookings/reschedule \
+  -H "Content-Type: application/json" \
+  -d '{
+    "token": "booking_token_abc123",
+    "newStart": "2025-07-02T14:00:00Z"
+  }'
+```
+
+```javascript Node.js
+const response = await fetch(
+  'https://api.snapserve.ai/api/scheduling/public/bookings/reschedule',
+  {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      token: 'booking_token_abc123',
+      newStart: '2025-07-02T14:00:00Z'
+    })
+  }
+);
+
+const { booking } = await response.json();
+console.log('Rescheduled to:', booking.start);
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    'https://api.snapserve.ai/api/scheduling/public/bookings/reschedule',
+    json={'token': 'booking_token_abc123', 'newStart': '2025-07-02T14:00:00Z'}
+)
+
+print('Rescheduled to:', response.json()['booking']['start'])
+```
+
+</CodeGroup>
+
+---
+
+### Cancel a Booking (Public)
+
+```
+POST /api/scheduling/public/bookings/cancel
+```
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.snapserve.ai/api/scheduling/public/bookings/cancel \
+  -H "Content-Type: application/json" \
+  -d '{
+    "token": "booking_token_abc123",
+    "reason": "schedule conflict"
+  }'
+```
+
+```javascript Node.js
+const response = await fetch(
+  'https://api.snapserve.ai/api/scheduling/public/bookings/cancel',
+  {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      token: 'booking_token_abc123',
+      reason: 'schedule conflict'
+    })
+  }
+);
+
+const result = await response.json();
+console.log('Booking cancelled:', result.booking.status);
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    'https://api.snapserve.ai/api/scheduling/public/bookings/cancel',
+    json={'token': 'booking_token_abc123', 'reason': 'schedule conflict'}
+)
+
+print('Status:', response.json()['booking']['status'])
+```
+
+</CodeGroup>
+
+**Response**
+
+```json
+{
+  "booking": {
+    "id": "bkg_xyz456",
+    "status": "cancelled",
+    "cancelledAt": "2025-06-30T10:00:00Z",
+    "reason": "schedule conflict"
+  }
+}
+```

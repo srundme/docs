@@ -1,0 +1,228 @@
+---
+title: "Run Outbound Calling Campaigns at Scale"
+sidebarTitle: "Outbound Campaigns"
+description: "Use SnapServe campaigns to bulk-dial lead lists, track dispositions, schedule retry logic, and sync results to your CRM automatically."
+---
+
+Campaigns let you automate bulk outbound calling at any scale. Upload a lead list, assign an agent, configure your calling windows and retry logic — then SnapServe handles the dialing, real-time conversations, disposition tracking, and CRM sync. Your team sees live progress as calls run and gets structured outcomes for every lead the moment each call ends.
+
+<Tip>
+  Use the Campaign Analytics endpoint (`GET /api/campaigns/{id}/analytics`) to track connect rate, conversion rate, and average call duration across all batches in a campaign.
+</Tip>
+
+---
+
+## Campaign Concepts
+
+Before creating your first campaign, here are the key building blocks:
+
+<CardGroup cols={2}>
+  <Card title="Campaign" icon="folder">
+    The top-level container. A campaign holds your agent assignment, calling schedule, retry rules, and all lead data. Think of it as a project for a specific outreach initiative.
+  </Card>
+  <Card title="Batch" icon="layer-group">
+    A scheduled run of leads within a campaign. You can have multiple batches — for example, one per day or one per imported CSV file. Each batch progresses through states: `pending → running → paused → completed`.
+  </Card>
+  <Card title="Lead" icon="user">
+    An individual contact record with a phone number and optional metadata fields. Each lead is dialed according to the campaign's retry logic until a final disposition is reached or max retries are exhausted.
+  </Card>
+  <Card title="Disposition" icon="clipboard-check">
+    The structured post-call outcome for a lead. Your agent's disposition schema defines the fields (e.g., interest level, callback requested, product chosen). SnapServe fills these in automatically from the call transcript via LLM extraction.
+  </Card>
+</CardGroup>
+
+---
+
+## Creating a Campaign
+
+<Steps>
+  <Step title="Open Campaigns">
+    Navigate to **Campaigns** in the left sidebar and click **New Campaign**.
+  </Step>
+  <Step title="Name and assign an agent">
+    Give the campaign a descriptive name (e.g., "Q3 Sales Outreach — English"). Select the **agent** that will handle the calls — this determines the system prompt, voice, ASR/LLM/TTS pipeline, and disposition schema used for every call in this campaign.
+  </Step>
+  <Step title="Set calling hours">
+    Configure which days of the week the campaign is allowed to dial, and the time window for each day (e.g., Monday–Friday, 10:00 AM – 6:00 PM in your chosen timezone). SnapServe will not initiate calls outside these windows.
+  </Step>
+  <Step title="Configure retry logic">
+    Set the following retry parameters:
+
+    | Setting | Description |
+    |---|---|
+    | **Max retries** | How many times to attempt a lead before marking it as exhausted (e.g., 3) |
+    | **Retry delay** | Minutes to wait before retrying a lead (e.g., 60 minutes) |
+    | **Retry conditions** | Which outcomes trigger a retry: `no_answer`, `busy`, `failed` |
+
+    Leads that reach a final human disposition (connected and conversation completed) are not retried regardless of this setting.
+  </Step>
+  <Step title="Enable DNC checking (optional)">
+    Toggle **DNC List Checking** on to automatically skip any leads whose phone numbers appear on your configured Do-Not-Call list. SnapServe checks the DNC list before each dial attempt.
+  </Step>
+  <Step title="Save the campaign">
+    Click **Save Campaign**. The campaign is created in `draft` state — no calls will be made until you import leads and start a batch.
+  </Step>
+</Steps>
+
+<Warning>
+  Ensure you have proper consent and a lawful basis for contacting the leads in your list before running outbound campaigns. SnapServe's DNC list checking helps you honour opt-outs, but it does not replace your broader legal compliance obligations under applicable telemarketing regulations (e.g., TCPA, TRAI, GDPR).
+</Warning>
+
+---
+
+## Importing Leads
+
+You can import leads via CSV upload in the dashboard or via API.
+
+### CSV format
+
+Your CSV must include at minimum a `phone` column. All other columns are treated as custom lead fields and are passed to your agent as metadata.
+
+```csv
+phone,name,email,product_interest
++14155551234,Jane Smith,jane@example.com,Enterprise Plan
++14155555678,John Doe,john@example.com,Starter Plan
+```
+
+| Column | Required | Notes |
+|---|---|---|
+| `phone` | ✅ Yes | E.164 format recommended (e.g., `+14155551234`) |
+| `name` | No | Passed to the agent as lead context |
+| Any custom field | No | Maps to your agent's disposition schema or prompt variables |
+
+### Import via API
+
+```bash
+curl -X POST https://api.snapserve.ai/api/campaigns/CAMPAIGN_ID/import-leads \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: multipart/form-data" \
+  -F "file=@leads.csv" \
+  -F "batchName=Week 1 Outreach"
+```
+
+SnapServe returns the number of leads created, any duplicates found, invalid phone numbers, and leads blocked by your DNC list.
+
+---
+
+## Starting a Batch
+
+Once leads are imported, start a batch to begin dialing:
+
+```bash
+curl -X POST \
+  https://api.snapserve.ai/api/campaigns/CAMPAIGN_ID/batches/BATCH_ID/start \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+### Batch states
+
+| State | Meaning |
+|---|---|
+| `pending` | Batch created but not yet started |
+| `running` | Actively dialing leads within the calling window |
+| `paused` | Manually paused — no new dials initiated, active calls complete |
+| `completed` | All leads have reached a final disposition or been exhausted |
+
+You can pause a running batch at any time from the dashboard or by calling `PATCH /api/campaigns/{id}/batches/{batchId}/pause`.
+
+---
+
+## Live Queue Monitoring
+
+The **Live Queue** tab inside a campaign gives you a real-time view of call activity as a batch runs:
+
+- Leads currently being dialed
+- Leads in an active call
+- Leads completed in the current session
+- Leads that failed (busy, no answer, error)
+
+Access this data programmatically:
+
+```bash
+# Overall metrics (connect rate, in-flight count, etc.)
+curl https://api.snapserve.ai/api/campaigns/CAMPAIGN_ID/live-queue/metrics \
+  -H "Authorization: Bearer YOUR_API_KEY"
+
+# Individual lead statuses in the live queue
+curl https://api.snapserve.ai/api/campaigns/CAMPAIGN_ID/live-queue/leads \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+---
+
+## Disposition Tracking
+
+After every call, SnapServe uses your agent's configured LLM to extract structured disposition data from the transcript. The results are stored per lead.
+
+Retrieve a single lead's disposition result:
+
+```bash
+curl https://api.snapserve.ai/api/campaigns/CAMPAIGN_ID/leads/LEAD_ID \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+The response includes the full lead record with a `dispositionResult` JSON object containing your schema's fields filled in. For example:
+
+```json
+{
+  "id": 1024,
+  "phone": "+14155551234",
+  "name": "Jane Smith",
+  "callStatus": "completed",
+  "dispositionResult": {
+    "interest_level": "high",
+    "callback_requested": false,
+    "product_chosen": "Enterprise Plan",
+    "notes": "Wants to see a demo next week"
+  }
+}
+```
+
+You can also download a full disposition CSV from the **Analytics** tab of any campaign in the dashboard.
+
+---
+
+## CRM Sync
+
+Connect SnapServe to HubSpot or Zoho to automatically write disposition results back to your contact records after every call.
+
+<Steps>
+  <Step title="Connect your CRM">
+    Go to **Connections** in the left sidebar and click **Add Connection**. Select **HubSpot** or **Zoho** and complete the OAuth flow to authorize SnapServe.
+  </Step>
+  <Step title="Configure field mapping">
+    Map SnapServe disposition fields to the corresponding CRM contact properties. For example, map `interest_level` → HubSpot `hs_lead_status`.
+  </Step>
+  <Step title="Assign the CRM connection to your campaign">
+    In the campaign settings under **Integrations**, select the CRM connection. After each call, SnapServe automatically updates the matching contact in your CRM using the phone number as the lookup key.
+  </Step>
+</Steps>
+
+<Note>
+  CRM sync runs post-call, typically within 30 seconds of a call ending. If no matching contact is found by phone number, SnapServe creates a new contact record (configurable per integration).
+</Note>
+
+---
+
+## Callbacks and Reschedules
+
+When a lead says something like *"call me back at 3pm"* or *"ring me tomorrow morning"* during a call, SnapServe detects this intent post-call using the LLM and automatically creates a scheduled callback record.
+
+View pending callbacks for a campaign:
+
+```bash
+curl https://api.snapserve.ai/api/campaigns/CAMPAIGN_ID/callbacks \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+Each callback record contains:
+
+| Field | Description |
+|---|---|
+| `toNumber` | The lead's phone number |
+| `scheduledAt` | When SnapServe will initiate the callback call |
+| `status` | `pending`, `triggering`, `triggered`, `cancelled`, or `failed` |
+| `reason` | `callback_requested`, `no_answer`, or `network_drop` |
+| `originCallId` | The original call that generated this callback |
+
+SnapServe polls for due callbacks every 30 seconds and dials the lead automatically using the campaign's configured telephony provider. The agent opens the callback call with full context from the previous conversation.

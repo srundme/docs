@@ -1,0 +1,208 @@
+---
+title: "Squads API — Multi-Agent Orchestration"
+sidebarTitle: "Squads"
+description: "REST API reference for SnapServe Squads — chain multiple agents for automatic intent-based delegation during live calls."
+---
+
+The Squads API lets you create multi-agent pipelines where a **Host Agent** greets callers and delegates to **Specialist Agents** based on detected intent — all within a single continuous call. When the conversation concludes, an optional **Closing Agent** delivers a consistent sign-off and captures final disposition data.
+
+Use squads to handle complex call flows — such as a general receptionist routing to billing, technical support, or sales specialists — without writing routing logic yourself.
+
+<Info>
+  All requests require an `Authorization: Bearer YOUR_API_KEY` header. Base URL: `https://api.snapserve.ai/api`.
+</Info>
+
+---
+
+## The Squad Data Model
+
+A squad object has the following structure:
+
+| Field | Type | Description |
+|---|---|---|
+| `squadId` | string | Unique identifier for the squad (e.g. `squad_abc123`). |
+| `name` | string | Human-readable squad name. |
+| `hostAgentId` | string | ID of the Host Agent — greets callers and performs initial intent detection. |
+| `specialistAgents` | object[] | Array of specialist agent routing rules (see below). |
+| `closingAgentId` | string | *(Optional)* ID of the agent that takes over at the end of every call to wrap up and collect final dispositions. |
+
+### Specialist Agent Routing Rule
+
+Each entry in `specialistAgents` defines when and how the Host Agent delegates to a given specialist:
+
+| Field | Type | Description |
+|---|---|---|
+| `agentId` | string | ID of the specialist agent to delegate to. |
+| `triggerPhrases` | string[] | Exact or partial phrases that trigger delegation (e.g. `["cancel my subscription", "I want a refund"]`). |
+| `triggerIntent` | string | A semantic intent label evaluated by the LLM for more flexible matching (e.g. `"billing_issue"`, `"technical_support"`). |
+
+<Tip>
+  Combine `triggerPhrases` for high-precision, keyword-based routing and `triggerIntent` for flexible semantic understanding. When both are set on the same rule, either condition can trigger delegation.
+</Tip>
+
+---
+
+## Creating a Squad
+
+You create and configure squads in the SnapServe dashboard. Navigate to **Squads → New Squad**, assign a Host Agent, add Specialist Agents with their trigger rules, and optionally assign a Closing Agent.
+
+For a full conceptual walkthrough of the squad configuration UI and routing logic, see the [Squads Concept Guide](/concepts/squads).
+
+Once a squad is created, you reference it by its `squadId` when triggering calls via the API.
+
+---
+
+## Triggering a Squad Call
+
+To run an outbound call through a squad pipeline, use the standard [POST /api/calls/outbound](/api-reference/calls#trigger-outbound-call) endpoint and pass `squadId` in place of `agentId`.
+
+### Body Parameters
+
+<ParamField body="squadId" type="string" required>
+  The ID of the squad to use for this call. The Host Agent defined in the squad handles the opening of the call.
+</ParamField>
+
+<ParamField body="toNumber" type="string" required>
+  Destination phone number in E.164 format (e.g. `+14155550100`).
+</ParamField>
+
+<ParamField body="fromNumber" type="string">
+  Caller ID override in E.164 format. Overrides the Host Agent's default outbound number.
+</ParamField>
+
+<ParamField body="metadata" type="object">
+  Arbitrary key-value pairs attached to the call record — passed through to all webhook events regardless of which agent is currently active.
+</ParamField>
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.snapserve.ai/api/calls/outbound \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "squadId": "squad_abc123",
+    "toNumber": "+14155550100"
+  }'
+```
+
+```javascript Node.js
+const call = await fetch('https://api.snapserve.ai/api/calls/outbound', {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_API_KEY',
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    squadId: 'squad_abc123',
+    toNumber: '+14155550100'
+  })
+}).then(r => r.json());
+
+console.log(call.id); // call_abc123
+```
+
+```python Python
+call = client.post('/calls/outbound', json={
+    'squadId': 'squad_abc123',
+    'toNumber': '+14155550100'
+}).json()
+
+print(call['id'])  # call_abc123
+```
+
+</CodeGroup>
+
+The response is identical to a standard outbound call response — you receive a call `id` and `status: "initiated"`. The squad routing logic runs transparently during the call.
+
+<Info>
+  Squad runs inherit caller memory from **all** participating agents. Each specialist agent in the squad has access to the full history of that caller's previous interactions, and the Closing Agent receives the complete conversation context from the entire call automatically.
+</Info>
+
+---
+
+## Monitoring Squad Call Transitions
+
+As a call progresses through the squad, SnapServe fires webhook events each time the Host Agent delegates to a specialist, or when the Closing Agent takes over.
+
+### The `call.transferred` Event
+
+The `call.transferred` webhook event fires on every squad delegation — every time the active agent changes. The event payload includes:
+
+| Field | Description |
+|---|---|
+| `callId` | The call being transitioned. |
+| `fromAgentId` | The agent that handed off. |
+| `toAgentId` | The agent now handling the call. |
+| `reason` | The `triggerIntent` or matched phrase that caused the delegation. |
+| `timestamp` | ISO 8601 timestamp of the transition. |
+
+<Tip>
+  Monitor agent transitions in real time using the `call.transferred` webhook event, which fires on each squad delegation. This lets you update your CRM, log routing decisions, or trigger side-effects (like creating a support ticket) the moment a caller is transferred to a specialist.
+</Tip>
+
+**Example `call.transferred` payload:**
+
+```json
+{
+  "event": "call.transferred",
+  "callId": "call_abc123",
+  "fromAgentId": "agt_host_001",
+  "toAgentId": "agt_billing_002",
+  "reason": "billing_issue",
+  "timestamp": "2024-11-15T14:32:07Z",
+  "metadata": {
+    "leadId": "lead_456",
+    "campaign": "q4-outreach"
+  }
+}
+```
+
+To receive webhook events, configure a `webhookUrl` on your Host Agent or set a workspace-level webhook in the SnapServe dashboard.
+
+---
+
+## Full Squad Call Lifecycle Example
+
+Here's how a typical squad call flows from start to finish:
+
+<Steps>
+
+<Step title="Initiate the call">
+  Your application calls `POST /api/calls/outbound` with the `squadId`. SnapServe dials `toNumber` and connects it to the Host Agent.
+</Step>
+
+<Step title="Host Agent greets and qualifies">
+  The Host Agent delivers its greeting message and listens for the caller's intent. It continues the conversation until a trigger phrase or trigger intent is matched.
+</Step>
+
+<Step title="Delegation fires">
+  When a specialist trigger is matched, SnapServe seamlessly transitions the call to the Specialist Agent. The `call.transferred` webhook event fires with the routing reason.
+</Step>
+
+<Step title="Specialist handles the conversation">
+  The Specialist Agent takes over with full context from the Host Agent's conversation. Multiple specialists can handle different segments of the same call if the caller's needs change.
+</Step>
+
+<Step title="Closing Agent wraps up (optional)">
+  If a Closing Agent is configured, it takes the final turn — summarizing actions, collecting feedback, or delivering a sign-off. It receives the full transcript from all prior agents.
+</Step>
+
+<Step title="Call ends and data is available">
+  The `call.completed` event fires. The call record accessible via `GET /api/calls/{id}` contains the full combined transcript, an AI-generated summary, and a merged disposition result from all participating agents.
+</Step>
+
+</Steps>
+
+---
+
+## Squad Call Record
+
+When you retrieve a squad call via `GET /api/calls/{id}`, the record reflects the full multi-agent conversation:
+
+- **`transcript`** — combined verbatim transcript with agent-switch markers indicating which agent was speaking at each point.
+- **`summary`** — AI-generated summary covering the full call arc, including delegation context.
+- **`dispositionResult`** — merged disposition data collected across all specialist and closing agents.
+- **`agentId`** — set to the Host Agent's ID (the initiating agent for the squad run).
+
+For per-agent breakdowns within a squad call, use the transition timestamps from the `call.transferred` webhook events to segment the combined transcript.

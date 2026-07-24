@@ -1,0 +1,151 @@
+{
+  "projectType": "saas",
+  "projectName": "SnapServe AI",
+  "projectDescription": "AI Voice Agent Orchestration Platform — connect your ASR, LLM, TTS, and telephony providers to deploy production-grade voice agents in minutes.",
+  "theme": "luma",
+  "primaryColor": "#6C47FF",
+  "lightColor": "#EDE9FF",
+  "darkColor": "#1A0A3C",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "authentication"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/agents",
+              "concepts/squads",
+              "concepts/telephony",
+              "concepts/vision",
+              "concepts/dispositions",
+              "concepts/memory-crm"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/providers",
+              "guides/outbound-campaigns",
+              "guides/inbound-routing",
+              "guides/webcall-widget",
+              "guides/knowledge-base",
+              "guides/scheduling",
+              "guides/webhooks-whatsapp"
+            ]
+          },
+          {
+            "group": "Troubleshooting",
+            "pages": [
+              "troubleshooting/best-practices",
+              "troubleshooting/faq"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api-reference/overview",
+              "api-reference/authentication"
+            ]
+          },
+          {
+            "group": "Agents & Calls",
+            "pages": [
+              "api-reference/agents",
+              "api-reference/calls",
+              "api-reference/squads"
+            ]
+          },
+          {
+            "group": "Telephony",
+            "pages": [
+              "api-reference/phone-numbers",
+              "api-reference/campaigns",
+              "api-reference/webhooks"
+            ]
+          },
+          {
+            "group": "Platform",
+            "pages": [
+              "api-reference/knowledge-base",
+              "api-reference/memory-pendrive",
+              "api-reference/scheduling",
+              "api-reference/analytics"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Ultra-low-latency voice agent pipeline: ASR → LLM → TTS with sub-second first-word response",
+    "Bring Your Own Keys (BYOK) — connect Deepgram, OpenAI, ElevenLabs, Twilio, Plivo, and more",
+    "Multi-agent squad orchestration: Host Agent → Specialist Agents → Closing Agent",
+    "Outbound campaign engine with lead import, retry logic, and live queue monitoring",
+    "Persistent Caller Memory CRM — facts and episodes tied to phone numbers, auto-injected into prompts",
+    "AI Dispositions — structured post-call data extraction from transcripts",
+    "Webcall embed widget — one-line <script> for browser-based voice agents on any website",
+    "Built-in scheduling engine with Google Calendar sync and public booking pages",
+    "Real-time vision analysis with live camera and screen-share inspection (analyze_image)",
+    "20+ languages including Indic languages via Sarvam AI",
+    "Automated WhatsApp follow-up and real-time call event webhooks",
+    "Self-serve phone number purchasing and inbound route pipelines"
+  ],
+  "publicApiSurface": [
+    "GET /api/agents — List all agents",
+    "POST /api/agents — Create agent",
+    "GET /api/agents/{id} — Get agent",
+    "PATCH /api/agents/{id} — Update agent",
+    "DELETE /api/agents/{id} — Delete agent",
+    "POST /api/calls — Initiate call",
+    "POST /api/calls/outbound — Trigger outbound call",
+    "PATCH /api/calls/{id}/end — End call",
+    "PATCH /api/calls/{id}/disposition — Update call disposition",
+    "POST /api/calls/{id}/transfer — Transfer call",
+    "GET /api/calls — List calls",
+    "GET /api/calls/{id} — Get call details",
+    "GET /api/phone-numbers/available — Browse available numbers",
+    "POST /api/phone-numbers/purchase/initiate — Purchase phone number",
+    "PATCH /api/phone-numbers/{id}/assign — Assign number to agent",
+    "GET /api/campaigns — List campaigns",
+    "POST /api/campaigns — Create campaign",
+    "POST /api/campaigns/{id}/import-leads — Import lead list",
+    "POST /api/campaigns/{id}/batches/{batchId}/start — Start campaign batch",
+    "GET /api/campaigns/{id}/analytics — Campaign analytics",
+    "GET /api/webhook-endpoints — List webhook endpoints",
+    "POST /api/webhook-endpoints — Register webhook endpoint",
+    "GET /api/knowledge-sources — List knowledge sources",
+    "POST /api/knowledge-sources — Create knowledge source",
+    "POST /api/knowledge-sources/upload — Upload document (PDF/DOCX/TXT/CSV/MD)",
+    "POST /api/knowledge-sources/{id}/search — Search knowledge base",
+    "GET /api/agents/{id}/caller-memory — List callers with memory",
+    "GET /api/agents/{id}/caller-memory/{phone} — Get caller detail",
+    "DELETE /api/agents/{id}/caller-memory/{phone}/facts/{factId} — Delete caller fact",
+    "GET /api/pendrive/context — Get caller memory context",
+    "POST /api/pendrive/archive — Archive call transcript to memory",
+    "GET /api/analytics/dashboard — Dashboard stats",
+    "GET /api/analytics/agents/{id} — Per-agent analytics",
+    "GET /api/scheduling/calendars — List calendars",
+    "POST /api/scheduling/bookings — Create booking",
+    "GET /api/scheduling/public/slots — Get available slots",
+    "GET /api/providers — List providers",
+    "POST /api/providers — Add provider key",
+    "GET /api/account — Account info",
+    "POST /api/account/regenerate-api-key — Regenerate API key",
+    "GET /api/wallet — Wallet balance",
+    "POST /api/wallet/topup — Top up wallet"
+  ]
+}

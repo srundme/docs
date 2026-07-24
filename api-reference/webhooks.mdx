@@ -1,0 +1,354 @@
+---
+title: "Webhooks API — Register and Manage Event Subscriptions"
+sidebarTitle: "Webhooks"
+description: "REST API for creating and managing SnapServe webhook endpoints. Receive real-time call events, dispositions, bookings, and callbacks via HTTPS POST."
+---
+
+The Webhooks API lets you register HTTPS endpoints that receive real-time event notifications from SnapServe. Every time a call completes, a disposition is extracted, or a booking is created, SnapServe sends a signed `POST` request to each of your registered URLs with the full event payload.
+
+<Warning>
+  Your endpoint must return a `2xx` HTTP response within **5 seconds**. If your handler takes longer, return `200 OK` immediately and process the payload asynchronously. Failed deliveries are retried with exponential backoff over 24 hours.
+</Warning>
+
+## Authentication
+
+Webhook management endpoints require your API key in the `Authorization` header:
+
+```
+Authorization: Bearer YOUR_API_KEY
+```
+
+Base URL: `https://api.snapserve.ai/api`
+
+---
+
+## Available Events
+
+Subscribe to one or more of the following events when registering a webhook endpoint:
+
+| Event Name              | Description                                                          |
+|-------------------------|----------------------------------------------------------------------|
+| `call.completed`        | A call finished — includes transcript, duration, and disposition     |
+| `call.failed`           | A call could not be connected or terminated with an error            |
+| `call.transferred`      | A call was handed off to a human agent or external number            |
+| `disposition.extracted` | The AI extracted a structured outcome from the conversation          |
+| `booking.created`       | A new appointment was scheduled via the agent                        |
+| `booking.cancelled`     | An existing booking was cancelled                                    |
+| `callback.scheduled`    | The caller requested a callback at a specific time                   |
+
+---
+
+## List Webhook Endpoints
+
+Retrieve all registered webhook endpoints for your account.
+
+```
+GET /api/webhook-endpoints
+```
+
+<CodeGroup>
+
+```bash cURL
+curl https://api.snapserve.ai/api/webhook-endpoints \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const response = await fetch('https://api.snapserve.ai/api/webhook-endpoints', {
+  headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+});
+
+const { endpoints } = await response.json();
+endpoints.forEach(ep => console.log(ep.id, ep.url, ep.events));
+```
+
+</CodeGroup>
+
+**Response**
+
+```json
+{
+  "endpoints": [
+    {
+      "id": "wh_abc123",
+      "url": "https://yourserver.com/snapserve",
+      "events": ["call.completed", "disposition.extracted"],
+      "status": "active",
+      "createdAt": "2025-06-01T10:00:00Z"
+    }
+  ]
+}
+```
+
+---
+
+## Create Webhook Endpoint
+
+Register a new HTTPS endpoint and select the events it should receive.
+
+```
+POST /api/webhook-endpoints
+```
+
+**Request Body**
+
+| Field    | Type          | Required | Description                                           |
+|----------|---------------|----------|-------------------------------------------------------|
+| `url`    | string        | Yes      | Public HTTPS URL SnapServe will POST events to        |
+| `events` | array[string] | Yes      | List of event names to subscribe to                   |
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.snapserve.ai/api/webhook-endpoints \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://yourserver.com/snapserve",
+    "events": ["call.completed", "disposition.extracted"]
+  }'
+```
+
+```javascript Node.js
+const response = await fetch('https://api.snapserve.ai/api/webhook-endpoints', {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_API_KEY',
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    url: 'https://yourserver.com/snapserve',
+    events: ['call.completed', 'disposition.extracted']
+  })
+});
+
+const { endpoint } = await response.json();
+console.log('Webhook created:', endpoint.id);
+console.log('Signing secret:', endpoint.signingSecret);
+```
+
+</CodeGroup>
+
+**Response**
+
+```json
+{
+  "endpoint": {
+    "id": "wh_abc123",
+    "url": "https://yourserver.com/snapserve",
+    "events": ["call.completed", "disposition.extracted"],
+    "signingSecret": "whsec_xxxxxxxxxxxxxxxxxxxxxxxx",
+    "status": "active",
+    "createdAt": "2025-07-01T12:00:00Z"
+  }
+}
+```
+
+<Note>
+  Store the `signingSecret` securely. It is shown only once and is used to verify that incoming webhook requests genuinely originate from SnapServe.
+</Note>
+
+---
+
+## Update Webhook Endpoint
+
+Modify the URL or event subscriptions on an existing endpoint.
+
+```
+PATCH /api/webhook-endpoints/{id}
+```
+
+<CodeGroup>
+
+```bash cURL
+curl -X PATCH https://api.snapserve.ai/api/webhook-endpoints/wh_abc123 \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "events": ["call.completed", "disposition.extracted", "booking.created"]
+  }'
+```
+
+```javascript Node.js
+const response = await fetch(
+  'https://api.snapserve.ai/api/webhook-endpoints/wh_abc123',
+  {
+    method: 'PATCH',
+    headers: {
+      'Authorization': 'Bearer YOUR_API_KEY',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      events: ['call.completed', 'disposition.extracted', 'booking.created']
+    })
+  }
+);
+
+const { endpoint } = await response.json();
+console.log('Updated events:', endpoint.events);
+```
+
+</CodeGroup>
+
+---
+
+## Delete Webhook Endpoint
+
+Remove a webhook endpoint. SnapServe will immediately stop delivering events to this URL.
+
+```
+DELETE /api/webhook-endpoints/{id}
+```
+
+<CodeGroup>
+
+```bash cURL
+curl -X DELETE https://api.snapserve.ai/api/webhook-endpoints/wh_abc123 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+await fetch('https://api.snapserve.ai/api/webhook-endpoints/wh_abc123', {
+  method: 'DELETE',
+  headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+});
+
+console.log('Webhook endpoint deleted.');
+```
+
+</CodeGroup>
+
+Returns `204 No Content` on success.
+
+---
+
+## Sample Event Payloads
+
+### `call.completed`
+
+SnapServe sends this payload when a call finishes. It includes the full transcript, duration, disposition, and extracted structured data.
+
+```json
+{
+  "event": "call.completed",
+  "timestamp": "2025-07-01T14:32:10Z",
+  "data": {
+    "callId": "call_abc789",
+    "agentId": "agt_123",
+    "direction": "inbound",
+    "from": "+14155550100",
+    "to": "+14155550200",
+    "durationSeconds": 127,
+    "status": "completed",
+    "disposition": "interested",
+    "transcript": [
+      { "role": "agent", "content": "Hi, this is Sarah from SnapServe. How can I help you today?" },
+      { "role": "caller", "content": "I'm interested in your enterprise plan." },
+      { "role": "agent", "content": "Great! Let me walk you through what's included." }
+    ],
+    "extractedData": {
+      "intent": "pricing_inquiry",
+      "plan": "enterprise",
+      "followUpRequired": true
+    },
+    "recordingUrl": "https://recordings.snapserve.ai/call_abc789.mp3"
+  }
+}
+```
+
+### `booking.created`
+
+```json
+{
+  "event": "booking.created",
+  "timestamp": "2025-07-01T14:35:00Z",
+  "data": {
+    "bookingId": "bkg_xyz456",
+    "callId": "call_abc789",
+    "agentId": "agt_123",
+    "attendee": {
+      "name": "Jane Smith",
+      "email": "jane@example.com",
+      "phone": "+14155550100"
+    },
+    "eventType": "30-min Demo",
+    "start": "2025-07-03T10:00:00Z",
+    "end": "2025-07-03T10:30:00Z",
+    "timezone": "America/New_York"
+  }
+}
+```
+
+### `callback.scheduled`
+
+```json
+{
+  "event": "callback.scheduled",
+  "timestamp": "2025-07-01T14:36:00Z",
+  "data": {
+    "callbackId": "cb_def012",
+    "callId": "call_abc789",
+    "phone": "+14155550100",
+    "scheduledFor": "2025-07-02T15:00:00Z",
+    "timezone": "America/New_York",
+    "notes": "Caller wants to discuss pricing again after internal review."
+  }
+}
+```
+
+---
+
+## Verifying Webhook Signatures
+
+SnapServe signs every outbound request using your endpoint's `signingSecret`. Verify the signature before processing any payload to protect against spoofed requests.
+
+Every webhook request includes these headers:
+
+| Header                        | Description                                              |
+|-------------------------------|----------------------------------------------------------|
+| `X-SnapServe-Signature`       | HMAC-SHA256 hex digest of the raw request body           |
+| `X-SnapServe-Timestamp`       | Unix timestamp when the request was sent                 |
+
+<CodeGroup>
+
+```javascript Node.js (Express)
+import crypto from 'crypto';
+import express from 'express';
+
+const app = express();
+
+// Use raw body buffer for signature verification
+app.use('/snapserve', express.raw({ type: 'application/json' }));
+
+app.post('/snapserve', (req, res) => {
+  const secret = process.env.SNAPSERVE_WEBHOOK_SECRET;
+  const signature = req.headers['x-snapserve-signature'];
+  const timestamp  = req.headers['x-snapserve-timestamp'];
+
+  // Reject requests older than 5 minutes
+  const age = Date.now() / 1000 - parseInt(timestamp, 10);
+  if (age > 300) {
+    return res.status(400).send('Timestamp too old');
+  }
+
+  const expected = crypto
+    .createHmac('sha256', secret)
+    .update(`${timestamp}.${req.body}`)
+    .digest('hex');
+
+  if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) {
+    return res.status(401).send('Invalid signature');
+  }
+
+  // Acknowledge immediately, then process
+  res.status(200).send('OK');
+
+  const event = JSON.parse(req.body);
+  console.log('Received event:', event.event, event.data.callId);
+  // → hand off to your async queue here
+});
+
+app.listen(3000);
+```
+
+</CodeGroup>

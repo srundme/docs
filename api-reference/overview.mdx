@@ -1,0 +1,173 @@
+---
+title: "SnapServe AI REST API Reference Overview"
+sidebarTitle: "Overview"
+description: "The SnapServe AI REST API lets you create agents, trigger calls, manage campaigns, and access call data programmatically. Base URL: https://api.snapserve.ai/api"
+---
+
+The SnapServe REST API gives you programmatic access to every capability the platform offers — create and manage voice agents, trigger outbound calls, run bulk campaigns, retrieve call transcripts and dispositions, and control phone number assignments. Every request authenticates with a Bearer token so your integration stays secure and workspace-scoped.
+
+<Note>
+  The SnapServe API is versioned at the request level. The current version is v1. The base path `/api` maps to v1.
+</Note>
+
+---
+
+## Base URL
+
+All API requests target the following base URL:
+
+```
+https://api.snapserve.ai/api
+```
+
+---
+
+## Authentication
+
+Include your API key as a Bearer token in the `Authorization` header of every request:
+
+```http
+Authorization: Bearer YOUR_API_KEY
+```
+
+See the [Authentication guide](/api-reference/authentication) for how to retrieve your key, use it in code, and rotate it when needed.
+
+---
+
+## Request Format
+
+- **POST and PATCH** requests must set `Content-Type: application/json` and send a JSON body.
+- **File upload** endpoints (e.g., knowledge-base documents) accept `multipart/form-data`.
+- **GET and DELETE** requests pass parameters as URL query strings — no body required.
+
+---
+
+## Response Format
+
+All responses are JSON.
+
+**Success** — the API returns the requested resource object directly, or a paginated list wrapper:
+
+```json
+{
+  "items": [...],
+  "total": 142
+}
+```
+
+**Error** — the API returns a structured error object:
+
+```json
+{
+  "error": "Human-readable error description",
+  "code": "ERROR_CODE",
+  "details": { ... }
+}
+```
+
+---
+
+## HTTP Status Codes
+
+| Status Code | Meaning |
+|---|---|
+| `200 OK` | Request succeeded |
+| `201 Created` | Resource was successfully created |
+| `400 Bad Request` | Missing or invalid request parameters |
+| `401 Unauthorized` | Missing or invalid API key |
+| `403 Forbidden` | API key is valid but lacks permission for this action |
+| `404 Not Found` | The requested resource does not exist |
+| `409 Conflict` | A conflicting resource already exists (e.g., duplicate name) |
+| `422 Unprocessable Entity` | Request body failed validation |
+| `429 Too Many Requests` | Rate limit exceeded |
+| `500 Internal Server Error` | Unexpected server-side error |
+
+---
+
+## Rate Limits
+
+SnapServe enforces per-workspace rate limits to ensure platform stability:
+
+- **Standard tier** — 120 requests per minute
+- **Growth tier** — 600 requests per minute
+- **Enterprise tier** — custom limits negotiated at onboarding
+
+When you exceed your rate limit, the API returns a `429 Too Many Requests` response with a `Retry-After` header indicating how many seconds to wait before retrying. Implement **exponential backoff** in your client: wait `2^attempt` seconds between retries, starting from 1 second, with a maximum back-off of 64 seconds.
+
+```json
+HTTP 429 Too Many Requests
+Retry-After: 8
+{
+  "error": "Rate limit exceeded. Retry after 8 seconds.",
+  "code": "RATE_LIMIT_EXCEEDED"
+}
+```
+
+---
+
+## Pagination
+
+List endpoints use **offset-based pagination** via `limit` and `offset` query parameters.
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `limit` | integer | `20` | Number of items to return (max `100`) |
+| `offset` | integer | `0` | Number of items to skip before returning results |
+
+**Example — fetch the third page of 50 calls:**
+
+```http
+GET https://api.snapserve.ai/api/calls?limit=50&offset=100
+```
+
+The response includes a `total` field so you can calculate the total number of pages:
+
+```json
+{
+  "items": [...],
+  "total": 310
+}
+```
+
+---
+
+## API Namespaces
+
+<CardGroup cols={2}>
+  <Card title="Agents" icon="robot" href="/api-reference/agents">
+    Create and manage voice agents — configure prompts, voices, and behaviors.
+  </Card>
+  <Card title="Calls" icon="phone" href="/api-reference/calls">
+    Initiate outbound calls, retrieve call details, transcripts, and dispositions.
+  </Card>
+  <Card title="Squads" icon="users" href="/api-reference/squads">
+    Build multi-agent orchestration flows and define handoff rules.
+  </Card>
+  <Card title="Phone Numbers" icon="hashtag" href="/api-reference/phone-numbers">
+    Purchase, release, and assign phone numbers to agents and campaigns.
+  </Card>
+  <Card title="Campaigns" icon="bullhorn" href="/api-reference/campaigns">
+    Launch and manage bulk outbound calling campaigns at scale.
+  </Card>
+  <Card title="Webhooks" icon="webhook" href="/api-reference/webhooks">
+    Subscribe to platform events and receive real-time push notifications.
+  </Card>
+  <Card title="Knowledge Base" icon="book-open" href="/api-reference/knowledge-base">
+    Upload and manage documents your agents use during live calls.
+  </Card>
+  <Card title="Memory (Pendrive)" icon="database" href="/api-reference/memory-pendrive">
+    Store and retrieve per-caller memory for personalized conversations.
+  </Card>
+  <Card title="Scheduling" icon="calendar" href="/api-reference/scheduling">
+    Manage calendar availability, bookings, and scheduling automations.
+  </Card>
+  <Card title="Analytics" icon="chart-bar" href="/api-reference/analytics">
+    Query call metrics, performance reports, and aggregate statistics.
+  </Card>
+</CardGroup>
+
+---
+
+## SDK and Code Examples
+
+Every endpoint reference page includes ready-to-run examples in **cURL**, **Node.js**, and **Python**. All examples use the `https://api.snapserve.ai/api` base URL. Copy any example directly into your terminal or application to get started immediately — just replace the placeholder API key with your own.

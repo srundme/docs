@@ -1,0 +1,499 @@
+---
+title: "Caller Memory API — Read and Write Pendrive Profiles"
+sidebarTitle: "Memory (Pendrive)"
+description: "REST API for accessing and managing SnapServe's Pendrive caller memory system. Read facts, context summaries, and call episode history per phone number."
+---
+
+The Pendrive API gives you direct programmatic access to SnapServe's caller memory system. For every phone number that interacts with your agents, SnapServe accumulates structured facts, call summaries, and a ready-to-inject memory block. Use these endpoints to read caller context before an outbound call, archive transcripts from external call systems, audit stored facts, or build your own caller-history UI.
+
+## Authentication
+
+All requests require your API key in the `Authorization` header:
+
+```
+Authorization: Bearer YOUR_API_KEY
+```
+
+Base URL: `https://api.snapserve.ai/api`
+
+---
+
+## Get Caller Context
+
+Fetch the full memory profile for a given phone number on a specific agent. SnapServe returns a pre-formatted `memoryBlock` string that is injected into the agent's system prompt at call start, along with the raw `facts` and `recentCalls` arrays for your own processing.
+
+```
+GET /api/pendrive/context
+```
+
+**Query Parameters**
+
+| Parameter | Type   | Required | Description                                    |
+|-----------|--------|----------|------------------------------------------------|
+| `agentId` | string | Yes      | The agent whose memory store to query          |
+| `phone`   | string | Yes      | Caller phone in E.164 format (e.g. `+14155550100`) |
+
+<CodeGroup>
+
+```bash cURL
+curl "https://api.snapserve.ai/api/pendrive/context?agentId=agt_123&phone=%2B14155550100" \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const params = new URLSearchParams({ agentId: 'agt_123', phone: '+14155550100' });
+
+const response = await fetch(
+  `https://api.snapserve.ai/api/pendrive/context?${params}`,
+  { headers: { 'Authorization': 'Bearer YOUR_API_KEY' } }
+);
+
+const context = await response.json();
+console.log('Memory block:\n', context.memoryBlock);
+console.log('Call count:', context.callerCount);
+```
+
+```python Python
+import requests
+
+response = requests.get(
+    'https://api.snapserve.ai/api/pendrive/context',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'},
+    params={'agentId': 'agt_123', 'phone': '+14155550100'}
+)
+
+context = response.json()
+print('Memory block:\n', context['memoryBlock'])
+print(f"This caller has called {context['callerCount']} times")
+```
+
+</CodeGroup>
+
+**Response**
+
+```json
+{
+  "phone": "+14155550100",
+  "callerCount": 5,
+  "memoryBlock": "Name: John Smith\nLast call: 2025-06-28\nInterest: enterprise plan\nPreferred contact time: mornings",
+  "facts": [
+    { "id": "fact_001", "content": "Caller's name is John Smith", "extractedAt": "2025-06-10T09:15:00Z" },
+    { "id": "fact_002", "content": "Interested in the enterprise plan", "extractedAt": "2025-06-20T14:00:00Z" }
+  ],
+  "recentCalls": [
+    {
+      "callId": "call_abc",
+      "summary": "John called about enterprise pricing. Requested a demo.",
+      "date": "2025-06-28T10:00:00Z"
+    }
+  ]
+}
+```
+
+---
+
+## Archive Transcript to Memory
+
+Send a call transcript to Pendrive for processing. SnapServe extracts facts, generates a call summary, and appends a new episode to the caller's profile. Use this to populate memory from calls that occurred outside SnapServe (e.g. from a third-party telephony system).
+
+```
+POST /api/pendrive/archive
+```
+
+**Request Body**
+
+| Field         | Type           | Required | Description                                         |
+|---------------|----------------|----------|-----------------------------------------------------|
+| `agentId`     | string         | Yes      | Agent to associate this call with                   |
+| `phoneNumber` | string         | Yes      | Caller phone in E.164 format                        |
+| `transcript`  | array[object]  | Yes      | Ordered array of `{ role, content }` turn objects   |
+
+`role` must be either `"agent"` or `"caller"`.
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://api.snapserve.ai/api/pendrive/archive \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "agentId": "agt_123",
+    "phoneNumber": "+14155550100",
+    "transcript": [
+      {"role": "agent", "content": "Hello, how can I help?"},
+      {"role": "caller", "content": "I need help with my billing"},
+      {"role": "agent", "content": "Of course. Can I get your account number?"},
+      {"role": "caller", "content": "Sure, it is ACC-9821"}
+    ]
+  }'
+```
+
+```javascript Node.js
+const response = await fetch('https://api.snapserve.ai/api/pendrive/archive', {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_API_KEY',
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    agentId: 'agt_123',
+    phoneNumber: '+14155550100',
+    transcript: [
+      { role: 'agent',  content: 'Hello, how can I help?' },
+      { role: 'caller', content: 'I need help with my billing' },
+      { role: 'agent',  content: 'Of course. Can I get your account number?' },
+      { role: 'caller', content: 'Sure, it is ACC-9821' }
+    ]
+  })
+});
+
+const result = await response.json();
+console.log('Extracted facts:', result.factsExtracted);
+console.log('Episode ID:', result.episodeId);
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    'https://api.snapserve.ai/api/pendrive/archive',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'},
+    json={
+        'agentId': 'agt_123',
+        'phoneNumber': '+14155550100',
+        'transcript': [
+            {'role': 'agent',  'content': 'Hello, how can I help?'},
+            {'role': 'caller', 'content': 'I need help with my billing'},
+            {'role': 'agent',  'content': 'Of course. Can I get your account number?'},
+            {'role': 'caller', 'content': 'Sure, it is ACC-9821'}
+        ]
+    }
+)
+
+result = response.json()
+print(f"Extracted {result['factsExtracted']} facts, episode: {result['episodeId']}")
+```
+
+</CodeGroup>
+
+**Response**
+
+```json
+{
+  "episodeId": "ep_xyz789",
+  "factsExtracted": 2,
+  "summary": "John called about a billing issue and provided account number ACC-9821.",
+  "status": "archived"
+}
+```
+
+---
+
+## List Callers with Memory
+
+Return a paginated list of all phone numbers that have accumulated memory across your account.
+
+```
+GET /api/pendrive/callers
+```
+
+<CodeGroup>
+
+```bash cURL
+curl "https://api.snapserve.ai/api/pendrive/callers?limit=50" \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const response = await fetch(
+  'https://api.snapserve.ai/api/pendrive/callers?limit=50',
+  { headers: { 'Authorization': 'Bearer YOUR_API_KEY' } }
+);
+
+const { callers, total } = await response.json();
+console.log(`${total} callers with memory profiles`);
+```
+
+```python Python
+import requests
+
+response = requests.get(
+    'https://api.snapserve.ai/api/pendrive/callers',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'},
+    params={'limit': 50}
+)
+
+data = response.json()
+print(f"{data['total']} callers with memory profiles")
+```
+
+</CodeGroup>
+
+---
+
+## Memory Usage Statistics
+
+Retrieve account-level statistics on total memory storage — number of callers, facts, and episodes stored.
+
+```
+GET /api/pendrive/stats
+```
+
+<CodeGroup>
+
+```bash cURL
+curl https://api.snapserve.ai/api/pendrive/stats \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const response = await fetch('https://api.snapserve.ai/api/pendrive/stats', {
+  headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+});
+
+const stats = await response.json();
+console.log('Total callers:', stats.totalCallers);
+console.log('Total facts:', stats.totalFacts);
+```
+
+```python Python
+import requests
+
+stats = requests.get(
+    'https://api.snapserve.ai/api/pendrive/stats',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'}
+).json()
+
+print(f"Callers: {stats['totalCallers']}, Facts: {stats['totalFacts']}, Episodes: {stats['totalEpisodes']}")
+```
+
+</CodeGroup>
+
+**Response**
+
+```json
+{
+  "totalCallers": 1240,
+  "totalFacts": 8430,
+  "totalEpisodes": 3120,
+  "storageUsedMb": 42.3
+}
+```
+
+---
+
+## List Agent Callers
+
+List all callers who have a memory profile with a specific agent.
+
+```
+GET /api/agents/{id}/caller-memory
+```
+
+<CodeGroup>
+
+```bash cURL
+curl https://api.snapserve.ai/api/agents/agt_123/caller-memory \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const response = await fetch(
+  'https://api.snapserve.ai/api/agents/agt_123/caller-memory',
+  { headers: { 'Authorization': 'Bearer YOUR_API_KEY' } }
+);
+
+const { callers } = await response.json();
+callers.forEach(c => console.log(c.phone, c.callCount, c.lastCallAt));
+```
+
+```python Python
+import requests
+
+response = requests.get(
+    'https://api.snapserve.ai/api/agents/agt_123/caller-memory',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'}
+)
+
+for caller in response.json()['callers']:
+    print(caller['phone'], caller['callCount'], caller['lastCallAt'])
+```
+
+</CodeGroup>
+
+---
+
+## Get Caller Profile
+
+Retrieve the full Pendrive profile for a specific phone number on a specific agent.
+
+```
+GET /api/agents/{id}/caller-memory/{phone}
+```
+
+<CodeGroup>
+
+```bash cURL
+curl "https://api.snapserve.ai/api/agents/agt_123/caller-memory/%2B14155550100" \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const phone = encodeURIComponent('+14155550100');
+
+const response = await fetch(
+  `https://api.snapserve.ai/api/agents/agt_123/caller-memory/${phone}`,
+  { headers: { 'Authorization': 'Bearer YOUR_API_KEY' } }
+);
+
+const { profile } = await response.json();
+console.log('Name:', profile.name);
+console.log('Facts:', profile.facts.length);
+```
+
+```python Python
+import requests
+from urllib.parse import quote
+
+phone = quote('+14155550100', safe='')
+
+response = requests.get(
+    f'https://api.snapserve.ai/api/agents/agt_123/caller-memory/{phone}',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'}
+)
+
+profile = response.json()['profile']
+print(f"Name: {profile['name']}, Calls: {profile['callCount']}")
+```
+
+</CodeGroup>
+
+### Response Schema
+
+<ResponseField name="phone" type="string">
+  Caller's phone number in E.164 format (e.g. `+14155550100`).
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Caller's name as extracted from prior conversations.
+</ResponseField>
+
+<ResponseField name="callCount" type="number">
+  Total number of calls this number has had with this agent.
+</ResponseField>
+
+<ResponseField name="lastCallAt" type="string">
+  ISO 8601 timestamp of the most recent call (e.g. `2025-06-28T10:00:00Z`).
+</ResponseField>
+
+<ResponseField name="memoryBlock" type="string">
+  Pre-formatted summary string injected into the agent's context at call start. For example: `"Name: John Smith\nLast call: 2025-06-28\nInterest: enterprise plan"`.
+</ResponseField>
+
+<ResponseField name="facts" type="array">
+  Array of structured facts extracted from past calls. Each fact object contains:
+
+  - `id` string — unique fact identifier
+  - `content` string — the extracted fact statement
+  - `extractedAt` string — ISO 8601 timestamp when this fact was recorded
+</ResponseField>
+
+<ResponseField name="episodes" type="array">
+  Array of call episode summaries. Each episode contains:
+
+  - `callId` string — ID of the originating call
+  - `summary` string — one-paragraph summary of what happened during that call
+  - `date` string — ISO 8601 date of the call
+</ResponseField>
+
+**Full response example**
+
+```json
+{
+  "profile": {
+    "phone": "+14155550100",
+    "name": "John Smith",
+    "callCount": 5,
+    "lastCallAt": "2025-06-28T10:00:00Z",
+    "memoryBlock": "Name: John Smith\nLast call: 2025-06-28\nInterest: enterprise plan\nAccount: ACC-9821",
+    "facts": [
+      {
+        "id": "fact_001",
+        "content": "Caller's name is John Smith",
+        "extractedAt": "2025-06-10T09:15:00Z"
+      },
+      {
+        "id": "fact_002",
+        "content": "Interested in the enterprise plan",
+        "extractedAt": "2025-06-20T14:00:00Z"
+      },
+      {
+        "id": "fact_003",
+        "content": "Account number is ACC-9821",
+        "extractedAt": "2025-06-28T10:04:00Z"
+      }
+    ],
+    "episodes": [
+      {
+        "callId": "call_abc",
+        "summary": "John called about enterprise pricing and requested a demo.",
+        "date": "2025-06-28T10:00:00Z"
+      },
+      {
+        "callId": "call_def",
+        "summary": "John followed up on a billing issue and provided account number ACC-9821.",
+        "date": "2025-06-20T14:00:00Z"
+      }
+    ]
+  }
+}
+```
+
+---
+
+## Delete a Fact
+
+Remove a single extracted fact from a caller's memory profile.
+
+```
+DELETE /api/agents/{id}/caller-memory/{phone}/facts/{factId}
+```
+
+<CodeGroup>
+
+```bash cURL
+curl -X DELETE "https://api.snapserve.ai/api/agents/agt_123/caller-memory/%2B14155550100/facts/fact_002" \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```javascript Node.js
+const phone = encodeURIComponent('+14155550100');
+
+await fetch(
+  `https://api.snapserve.ai/api/agents/agt_123/caller-memory/${phone}/facts/fact_002`,
+  {
+    method: 'DELETE',
+    headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+  }
+);
+
+console.log('Fact deleted.');
+```
+
+```python Python
+import requests
+from urllib.parse import quote
+
+phone = quote('+14155550100', safe='')
+
+requests.delete(
+    f'https://api.snapserve.ai/api/agents/agt_123/caller-memory/{phone}/facts/fact_002',
+    headers={'Authorization': 'Bearer YOUR_API_KEY'}
+)
+
+print('Fact deleted.')
+```
+
+</CodeGroup>
+
+Returns `204 No Content` on success.

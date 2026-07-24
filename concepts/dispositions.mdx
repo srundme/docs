@@ -1,0 +1,193 @@
+---
+title: "AI Dispositions: Structured Post-Call Data Extraction"
+sidebarTitle: "Dispositions"
+description: "Dispositions are structured data fields automatically filled by the LLM from call transcripts. Define a schema per agent to capture lead status, sentiment, bookings, and more."
+---
+
+Dispositions let you define a **custom structured data schema** for each agent. After every call, SnapServe's LLM reads the full transcript and fills in every field automatically — no manual data entry, no post-call review queues. The results appear in the dashboard, API, webhooks, and campaign lead records within seconds of hangup.
+
+Use dispositions to turn unstructured conversation audio into the clean, structured data your CRM, reporting, and operations teams actually need.
+
+---
+
+## Disposition Schema Fields
+
+You define your schema in **Agents → [Your Agent] → Dispositions → Add Field**. Each field in your schema has the following properties:
+
+<ParamField path="key" type="string" required>
+  The machine-readable field identifier. Used in API responses, webhook payloads, and campaign lead records. Use lowercase snake_case. Example: `call_outcome`, `stated_budget`, `interested_in_product`.
+</ParamField>
+
+<ParamField path="label" type="string" required>
+  The human-readable label displayed in the dashboard and call detail view. Example: `"Call Outcome"`, `"Stated Budget"`, `"Interested in Product"`.
+</ParamField>
+
+<ParamField path="type" type="string" required>
+  The data type the LLM should extract. One of:
+
+  | Type | Description | Example Value |
+  |------|-------------|---------------|
+  | `text` | Free-form string extracted from transcript | `"Budget is ₹50,000/month"` |
+  | `boolean` | True/false determination | `true` |
+  | `number` | Numeric value extracted or inferred | `50000` |
+  | `choice` | One value from your predefined `options` list | `"booked"` |
+</ParamField>
+
+<ParamField path="options" type="string[]">
+  For `choice` type fields only — the list of allowed values the LLM must choose from. The LLM selects the closest matching option based on the transcript context. Example: `["booked", "callback", "not_interested", "no_answer"]`.
+</ParamField>
+
+<ParamField path="required" type="boolean">
+  When `true`, the LLM is instructed to make its best attempt to fill this field even if the transcript is ambiguous. When `false`, the field is left `null` if insufficient evidence exists. Mark conversion-critical fields (like `outcome`) as required.
+</ParamField>
+
+---
+
+## Example Schema
+
+Here is a complete disposition schema for a sales qualification agent:
+
+```json
+[
+  {
+    "key": "interested",
+    "label": "Interested in Product",
+    "type": "boolean",
+    "required": true
+  },
+  {
+    "key": "budget",
+    "label": "Stated Budget",
+    "type": "text",
+    "required": false
+  },
+  {
+    "key": "timeline",
+    "label": "Purchase Timeline",
+    "type": "choice",
+    "options": ["immediate", "1_month", "3_months", "6_months", "not_specified"],
+    "required": false
+  },
+  {
+    "key": "outcome",
+    "label": "Call Outcome",
+    "type": "choice",
+    "options": ["booked", "callback", "not_interested", "no_answer", "voicemail"],
+    "required": true
+  },
+  {
+    "key": "sentiment",
+    "label": "Caller Sentiment",
+    "type": "choice",
+    "options": ["positive", "neutral", "negative"],
+    "required": true
+  },
+  {
+    "key": "follow_up_notes",
+    "label": "Follow-Up Notes",
+    "type": "text",
+    "required": false
+  }
+]
+```
+
+**Extracted result for a typical call:**
+
+```json
+{
+  "interested": true,
+  "budget": "Around $2,000 per month",
+  "timeline": "1_month",
+  "outcome": "booked",
+  "sentiment": "positive",
+  "follow_up_notes": "Demo scheduled for Friday 10am. Caller mentioned they have 3 competing quotes."
+}
+```
+
+---
+
+## Accessing Disposition Results
+
+Disposition results are available in four places after every call:
+
+<AccordionGroup>
+  <Accordion title="Dashboard — Call Detail View" icon="chart-bar">
+    Open any completed call in **Calls → [Call Record]**. The **Dispositions** card shows all fields, their extracted values, and a confidence indicator. You can edit any field manually from this view.
+  </Accordion>
+
+  <Accordion title="REST API — GET /api/calls/{id}" icon="code">
+    Retrieve the full call record including disposition results under the `dispositionResult` key:
+
+    ```bash
+    curl https://api.snapserve.ai/api/calls/call_abc123 \
+      -H "Authorization: Bearer YOUR_API_KEY"
+    ```
+
+    ```json
+    {
+      "callId": "call_abc123",
+      "status": "completed",
+      "durationSeconds": 187,
+      "dispositionResult": {
+        "interested": true,
+        "budget": "Around $2,000 per month",
+        "outcome": "booked",
+        "sentiment": "positive"
+      }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="Post-Call Webhook" icon="webhook">
+    If you have a `webhookUrl` configured on the agent, the full `dispositionResult` object is included in the POST payload delivered after every call. Use this to push structured lead data directly into your CRM or data warehouse in real time.
+  </Accordion>
+
+  <Accordion title="Campaign Lead Records" icon="bullhorn">
+    For outbound campaigns, each lead record is enriched with the disposition result after the call. View and filter leads by any disposition field in the **Campaigns → [Campaign] → Leads** view. Export as CSV for downstream analysis.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Updating a Disposition Manually
+
+You can override any LLM-extracted disposition value via the API. This is useful when a human reviewer needs to correct an extraction or add context the LLM missed.
+
+```bash
+curl -X PATCH https://api.snapserve.ai/api/calls/call_abc123/disposition \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "outcome": "callback",
+    "follow_up_notes": "Caller changed mind — wants a callback Thursday afternoon."
+  }'
+```
+
+Manual updates are timestamped and attributed to the API key used, providing a full audit trail in the call record.
+
+---
+
+## Disposition Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Keep choices exhaustive" icon="list-check">
+    For `choice` fields, always include a catch-all option like `"unknown"` or `"not_specified"`. This prevents the LLM from forcing an ill-fitting value and gives you cleaner data.
+  </Card>
+  <Card title="Use text for open-ended data" icon="pen-line">
+    Don't try to force free-form information into a choice field. Use `text` type for budget amounts, timelines expressed in natural language, or any nuanced qualifier.
+  </Card>
+  <Card title="Mark conversion fields required" icon="star">
+    Fields critical to your business process (like `outcome` or `interested`) should be `required: true`. Optional fields reduce noise for callers who don't engage fully.
+  </Card>
+  <Card title="Combine with campaigns" icon="bullseye-arrow">
+    Pair `outcome: booked` or `outcome: callback` with your outbound campaign retry logic to automatically re-dial leads and stop calling converted ones.
+  </Card>
+</CardGroup>
+
+<Tip>
+  Combine dispositions with outbound campaigns to automatically score and segment your lead list. Set `outcome: booked` to stop retrying a lead, and `outcome: callback` to schedule a follow-up call — all without touching a CRM manually.
+</Tip>
+
+<Info>
+  Disposition extraction runs asynchronously after the call ends. It is typically available within **5–15 seconds** of hangup, depending on transcript length and LLM provider latency. The call detail page refreshes automatically when results arrive.
+</Info>

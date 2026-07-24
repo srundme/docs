@@ -1,0 +1,177 @@
+---
+title: "Built-In Scheduling and Calendar Booking"
+sidebarTitle: "Scheduling"
+description: "SnapServe includes a full booking engine. Create event types, set availability, sync Google Calendar, and let voice agents book appointments automatically."
+---
+
+SnapServe ships with a full scheduling engine built in — no Calendly, no third-party booking tool required. Your voice agent can book, reschedule, and cancel appointments directly during a live call, in natural conversation. All bookings sync automatically to Google Calendar, and every participant receives a confirmation email the moment a slot is reserved.
+
+---
+
+## Scheduling Concepts
+
+Before setting up your calendar, familiarise yourself with the core building blocks:
+
+| Concept | What it means |
+|---------|--------------|
+| **Calendar** | A bookable resource — you, a team member, or a meeting room. Each calendar has its own availability and event types. |
+| **Event Type** | A meeting template that defines the name, duration, buffer time before/after, and maximum bookings per day. |
+| **Availability** | Weekly recurring time windows (e.g., Mon–Fri, 9 am–5 pm) plus optional date overrides for holidays or special hours. |
+| **Slot** | A specific bookable time generated dynamically from your availability rules, minus any existing conflicts. |
+| **Booking** | A confirmed appointment. Each booking has a unique token that callers can use to reschedule or cancel without authentication. |
+
+---
+
+## Setting Up Your Calendar
+
+<Steps>
+  <Step title="Create a calendar">
+    Go to **Scheduling** → **Calendars** → **New Calendar**. Give it a name that identifies the bookable resource (e.g., your name, a team member's name, or `Sales Team`).
+  </Step>
+  <Step title="Create an Event Type">
+    Inside your calendar, click **New Event Type** and configure:
+    - **Name** — what the meeting is called (e.g., `Discovery Call`, `Product Demo`)
+    - **Duration** — how long the meeting lasts (e.g., 30 minutes, 1 hour)
+    - **Buffer time** — padding before and/or after each booking to prevent back-to-back meetings
+    - **Max bookings per day** — a daily cap to protect your calendar from overload
+  </Step>
+  <Step title="Set your availability">
+    Under the **Availability** tab, select the days of the week you're bookable and define your working hours. Set your **timezone** — SnapServe uses this to generate slots and convert times for callers in other zones.
+  </Step>
+  <Step title="Add date overrides (optional)">
+    Use **Date Overrides** to mark specific dates as unavailable (public holidays, vacations) or to set custom hours for a particular day without changing your recurring schedule.
+  </Step>
+  <Step title="Attach to your agent">
+    Copy your Event Type ID from the calendar settings and include it in your agent's system prompt context (see [Booking via Voice Agent](#booking-via-voice-agent) below). Your agent will use this ID when checking slots and creating bookings.
+  </Step>
+</Steps>
+
+---
+
+## Google Calendar Sync
+
+Connect Google Calendar in one click to keep everything in sync:
+
+1. Go to **Scheduling** → **Calendars** → **Connect Google Calendar**.
+2. Authenticate with your Google account via OAuth — SnapServe requests read/write access to your calendar.
+3. Once connected, SnapServe automatically:
+   - **Checks Google Calendar for conflicts** when generating available slots, so callers never see a time that's already taken.
+   - **Writes new bookings** directly to your Google Calendar as events, complete with the caller's name, phone number, and any notes captured during the call.
+
+You can connect **multiple Google accounts** — useful if you manage bookings across several calendars or team members.
+
+<Info>
+  Double-booking is prevented automatically — SnapServe locks a slot during the booking process, so two callers racing for the same time will never both succeed.
+</Info>
+
+---
+
+## Public Booking Page
+
+Every event type automatically gets a shareable public URL:
+
+```
+https://app.snapserve.ai/book/{slug}
+```
+
+Callers can use this page to book directly from a web browser — no voice call needed. Use it to:
+
+- **Include in email confirmations** — let recipients self-reschedule via the link.
+- **Embed on your website** — add a "Book a Call" button that links directly to your page.
+- **Share in SMS follow-ups** — send the URL after a call so callers can choose their own time.
+
+You can customise the slug and page appearance in the event type settings.
+
+---
+
+## Booking via Voice Agent
+
+To enable your agent to book appointments, include scheduling instructions and the event type ID in your agent's system prompt. Here's an example snippet:
+
+```
+You have access to the SnapServe scheduling system. When a caller wants to book an appointment:
+
+1. Ask for their preferred date and time.
+2. Check availability using Event Type ID: evt_abc123.
+3. Confirm the available slot with the caller.
+4. Collect their name and email address.
+5. Create the booking and read back the confirmation details.
+
+Always confirm the caller's timezone before checking slots. If no slots are available on their preferred date, offer the next available day.
+```
+
+SnapServe's function-calling layer handles the API interactions automatically — your agent doesn't need to construct API requests manually. The booking details are returned to the agent mid-call so it can confirm everything verbally with the caller.
+
+<Tip>
+  Use a **Closing Agent** in your squad to handle scheduling at the end of every sales call. Configure it to trigger when the primary agent detects buying intent, and let it own the booking flow entirely.
+</Tip>
+
+---
+
+## Booking API
+
+Use these endpoints to manage availability and bookings programmatically or to build your own booking UI.
+
+**Get available time slots:**
+
+```bash
+curl -G https://api.snapserve.ai/api/scheduling/public/slots \
+  -d "eventTypeId=evt_abc123" \
+  -d "date=2025-07-10" \
+  -d "timezone=America/New_York"
+```
+
+**Create a booking:**
+
+```bash
+curl -X POST https://api.snapserve.ai/api/scheduling/public/bookings \
+  -H "Content-Type: application/json" \
+  -d '{
+    "eventTypeId": "evt_abc123",
+    "startTime": "2025-07-10T14:00:00Z",
+    "attendee": {
+      "name": "Jane Smith",
+      "email": "jane@example.com",
+      "phone": "+14155550199"
+    },
+    "notes": "Interested in the Pro plan. Wants to discuss onboarding."
+  }'
+```
+
+**Reschedule a booking:**
+
+```bash
+curl -X POST https://api.snapserve.ai/api/scheduling/public/bookings/reschedule \
+  -H "Content-Type: application/json" \
+  -d '{
+    "token": "bk_tok_xyz789",
+    "newStartTime": "2025-07-11T10:00:00Z"
+  }'
+```
+
+**Cancel a booking:**
+
+```bash
+curl -X POST https://api.snapserve.ai/api/scheduling/public/bookings/cancel \
+  -H "Content-Type: application/json" \
+  -d '{
+    "token": "bk_tok_xyz789",
+    "reason": "Caller requested cancellation during follow-up call."
+  }'
+```
+
+---
+
+## Email Notifications
+
+SnapServe sends transactional emails automatically at every stage of the booking lifecycle:
+
+| Trigger | Email sent to |
+|---------|--------------|
+| Booking created | Attendee + calendar owner |
+| Booking rescheduled | Attendee + calendar owner |
+| Booking cancelled | Attendee + calendar owner |
+
+Emails include the meeting details, a calendar invite attachment (.ics), and a link to reschedule or cancel using the booking token.
+
+To customise the sender name that appears in outgoing emails, go to **Settings** → **Account** → **Email Sender Name**.

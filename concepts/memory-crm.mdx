@@ -1,0 +1,207 @@
+---
+title: "Caller Memory CRM: Persistent Cross-Call Intelligence"
+sidebarTitle: "Memory CRM"
+description: "SnapServe automatically builds a memory profile for every caller. Agents remember names, past interactions, and context across every session."
+---
+
+SnapServe's **Caller Memory CRM** — internally called **Pendrive** — automatically builds and maintains a rich memory profile for every unique phone number that interacts with your agent. You don't configure anything: the moment a caller hangs up, SnapServe's LLM extracts their name, summarizes the conversation, and stores the facts. On the next call from that number, the memory block is silently prepended to the agent's system prompt.
+
+The result: your agent greets returning callers by name, remembers their preferences, picks up on unresolved issues, and continues previous conversations naturally — from the very first word of every call.
+
+---
+
+## What Gets Remembered
+
+Every caller's memory profile is a structured, evolving document that accumulates across calls:
+
+<CardGroup cols={2}>
+  <Card title="Caller Name" icon="user">
+    Extracted from the conversation the first time the caller states their name. Used in subsequent greetings: "Welcome back, Sarah."
+  </Card>
+  <Card title="Call History" icon="clock-rotate-left">
+    Total number of previous calls and the date of the last interaction. Gives the agent temporal context: "last spoke 2 days ago."
+  </Card>
+  <Card title="Rolling Context Summary" icon="align-left">
+    A 1–3 sentence summary of the caller's ongoing situation — interests, issues, stated preferences, and pending action items. Updated after every call.
+  </Card>
+  <Card title="Individual Facts" icon="lightbulb">
+    Discrete pieces of information extracted from each call — product interests, budget ranges, geographic preferences, stated constraints. Each fact is timestamped and attributed to a specific call.
+  </Card>
+  <Card title="Episode Log" icon="book-open">
+    A chronological log of timestamped call summaries. The agent can reference the episode log to understand the full relationship history, not just the most recent state.
+  </Card>
+  <Card title="Dropped Call Flag" icon="phone-slash">
+    If a call was detected as dropped (ended without a deliberate hangup), the profile is flagged so the agent can acknowledge and continue the interrupted conversation on callback.
+  </Card>
+</CardGroup>
+
+---
+
+## Memory Profile Structure
+
+Here is an example of the memory block SnapServe injects into the system prompt at the start of each call:
+
+```
+=== CALLER MEMORY (from previous calls) ===
+Name: Sarah Johnson
+Previous calls with this agent: 3
+Last call: 2 days ago
+
+Context: Interested in the Enterprise plan. Previously spoke about HIPAA
+compliance requirements and asked for a data processing agreement.
+Requested a follow-up call to discuss custom SLA terms.
+
+Recent facts:
+- Prefers morning callbacks (mentioned May 18)
+- Decision maker for a 200-person healthcare company (mentioned May 16)
+- Currently evaluating two competing vendors (mentioned May 16)
+============================================
+```
+
+The agent receives this context before the first word is spoken. It can immediately open with: "Hi Sarah, great to hear from you again! Were you able to review the DPA we discussed?"
+
+---
+
+## Dropped Call Continuation
+
+Calls that end unexpectedly — network drops, accidental hangups, dead zones — are automatically detected and handled:
+
+**Detection criteria:** A call is flagged as **dropped** when it ends without a deliberate trigger (no end-call phrase, no silence timeout, no transfer, no max duration reached) and lasted longer than **15 seconds**.
+
+**Continuation window:** If the same number calls back within **60 minutes**, SnapServe appends a continuation cue to the memory block:
+
+```
+Last call: today (call dropped — this is a continuation)
+
+IMPORTANT: The previous call was disconnected unexpectedly. This caller is
+calling back. Resume naturally from where you left off — acknowledge the
+disconnection briefly and continue the conversation without starting over.
+```
+
+The agent handles this naturally — not with a scripted announcement, but as a genuine conversational acknowledgment: "Apologies for the disconnection earlier — let's pick up where we left off. You were telling me about your SLA requirements..."
+
+---
+
+## Accessing Caller Memory via API
+
+Manage caller memory profiles programmatically through the Caller Memory endpoints:
+
+**List all callers with memory for an agent:**
+
+```bash
+curl https://api.snapserve.ai/api/agents/agt_123/caller-memory \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```json
+{
+  "callers": [
+    {
+      "phone": "+14155550100",
+      "name": "Sarah Johnson",
+      "callCount": 3,
+      "lastCallAt": "2026-05-18T09:30:00.000Z",
+      "contextSummary": "Interested in Enterprise plan. HIPAA compliance discussion."
+    }
+  ],
+  "total": 142
+}
+```
+
+**Get a specific caller's full profile:**
+
+```bash
+curl https://api.snapserve.ai/api/agents/agt_123/caller-memory/+14155550100 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+**Delete a specific fact (for data correction or compliance):**
+
+```bash
+curl -X DELETE \
+  https://api.snapserve.ai/api/agents/agt_123/caller-memory/+14155550100/facts/fact_789 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+---
+
+## Pendrive API
+
+The **Pendrive API** allows external systems — your CRM, support platform, or data pipeline — to read from and write to caller memory directly. This lets you pre-populate memory before the first call, or archive offline interactions (emails, chat sessions) into the same memory system your voice agent uses.
+
+**Get memory context for a phone number:**
+
+```bash
+GET /api/pendrive/context?phone=+14155550100&agentId=agt_123
+```
+
+**Response — `PendriveContextResult`:**
+
+```json
+{
+  "phone": "+14155550100",
+  "agentId": "agt_123",
+  "name": "Sarah Johnson",
+  "callCount": 3,
+  "lastCallAt": "2026-05-18T09:30:00.000Z",
+  "contextSummary": "Interested in the Enterprise plan. HIPAA compliance and custom SLA discussions ongoing.",
+  "facts": [
+    {
+      "id": "fact_001",
+      "content": "Prefers morning callbacks",
+      "extractedAt": "2026-05-18T09:45:00.000Z",
+      "callId": "call_abc123"
+    },
+    {
+      "id": "fact_002",
+      "content": "Decision maker for a 200-person healthcare company",
+      "extractedAt": "2026-05-16T14:20:00.000Z",
+      "callId": "call_xyz789"
+    }
+  ],
+  "episodes": [
+    {
+      "callId": "call_abc123",
+      "summary": "Discussed HIPAA compliance requirements and data processing agreement. Scheduled follow-up for SLA discussion.",
+      "calledAt": "2026-05-18T09:30:00.000Z"
+    }
+  ]
+}
+```
+
+**Archive an external interaction to memory:**
+
+```bash
+POST /api/pendrive/archive
+Content-Type: application/json
+
+{
+  "phone": "+14155550100",
+  "agentId": "agt_123",
+  "transcript": "Customer emailed about upgrading to Enterprise. Asked about multi-region data residency.",
+  "source": "email",
+  "occurredAt": "2026-05-19T11:00:00.000Z"
+}
+```
+
+This transcript is processed by the LLM, facts are extracted, and the rolling context summary is updated — just as it would be after a phone call.
+
+---
+
+## Memory and Compliance
+
+Caller memory is stored in your SnapServe workspace and is subject to your workspace's data retention settings. To fulfill a data deletion request (e.g. GDPR/DPDP right to erasure):
+
+1. Retrieve the caller's profile via `GET /api/agents/{id}/caller-memory/{phone}`.
+2. Delete individual facts using the `DELETE /api/agents/{id}/caller-memory/{phone}/facts/{factId}` endpoint.
+3. Or delete the entire profile by calling `DELETE /api/agents/{id}/caller-memory/{phone}`.
+
+Full profile deletion removes the caller's name, context summary, all facts, and the episode log. It is irreversible.
+
+<Note>
+  Caller memory is scoped to a **phone number + agent** combination. The same phone number calling two different agents maintains two separate, independent memory profiles. Squads share a single memory profile across all agents in the squad for a given caller.
+</Note>
+
+<Tip>
+  Use the **Caller Memory** tab in your agent dashboard to browse caller profiles, view a visual timeline of each relationship, inspect individual facts, and manually edit context summaries. This is especially useful for high-value accounts where you want to review and curate the AI's understanding before an important callback.
+</Tip>

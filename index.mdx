@@ -1,20 +1,79 @@
 ---
-title: "Introduction"
-description: "Welcome to your project"
+title: "SnapServe AI: Voice & Vision AI Orchestration Platform"
+sidebarTitle: "Home"
+description: "Deploy production-grade AI voice agents in minutes. Connect your ASR, LLM, TTS, and telephony providers — SnapServe handles the real-time orchestration."
 ---
 
-Write a short description of your product here. What it does, who it's for, and what they can accomplish with it.
+SnapServe AI is an all-in-one orchestration platform for building and deploying conversational voice AI agents. Bring your own provider keys (Deepgram, OpenAI, ElevenLabs, Twilio, and more) or use the managed stack — SnapServe wires them into a sub-second real-time pipeline complete with caller memory, outbound campaigns, smart scheduling, and live monitoring.
 
-<Tip>
-  Ready to make this your own? Start by editing this page. Update your `docs.json` file to customize your site. Then fill out the [Quickstart](/quickstart) page.
-</Tip>
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Deploy your first voice agent in under 3 minutes — no telephony setup required.
+  </Card>
+  <Card title="Authentication" icon="key" href="/authentication">
+    Get your API key and start making authenticated requests to the SnapServe API.
+  </Card>
+  <Card title="Core Concepts" icon="book-open" href="/concepts/agents">
+    Understand agents, squads, telephony, dispositions, and caller memory.
+  </Card>
+  <Card title="API Reference" icon="code" href="/api-reference/overview">
+    Full REST API reference with cURL, Node.js, and Python examples.
+  </Card>
+</CardGroup>
 
-<Card title="Quickstart" icon="rocket" href="/quickstart">
-  This card links to the quickstart page in your project.
-</Card>
-<Card title="Components" icon="puzzle-piece" href="https://mintlify.com/docs/components">
-  Add cards, callouts, steps, tabs, and more to design and structure your pages.
-</Card>
-<Card title="Settings" icon="gear" href="https://mintlify.com/docs/organize/settings">
-  Set your site name, branding, and navigation in the `docs.json` file.
-</Card>
+## What You Can Build
+
+SnapServe powers everything from simple inbound support bots to sophisticated outbound sales campaigns with multi-agent orchestration and real-time vision analysis.
+
+<CardGroup cols={3}>
+  <Card title="Voice Agents" icon="microphone" href="/concepts/agents">
+    Low-latency conversational agents with barge-in, backchannel, and memory.
+  </Card>
+  <Card title="Outbound Campaigns" icon="bullhorn" href="/guides/outbound-campaigns">
+    Bulk dial thousands of leads with retry logic, dispositions, and CRM sync.
+  </Card>
+  <Card title="Web Embed Widget" icon="globe" href="/guides/webcall-widget">
+    One-line script to embed an interactive voice agent on any website.
+  </Card>
+  <Card title="Multi-Agent Squads" icon="users" href="/concepts/squads">
+    Delegate between specialist agents automatically, no code required.
+  </Card>
+  <Card title="Caller Memory CRM" icon="brain" href="/concepts/memory-crm">
+    Agents remember every caller across sessions — facts, summaries, episodes.
+  </Card>
+  <Card title="Smart Scheduling" icon="calendar" href="/guides/scheduling">
+    Built-in booking engine with Google Calendar sync and public booking pages.
+  </Card>
+</CardGroup>
+
+## How It Works
+
+<Steps>
+  <Step title="Connect Your Providers">
+    Add your ASR, LLM, TTS, and telephony API keys in the Providers page. SnapServe encrypts them at rest with AES-256-GCM. No provider fees pass through SnapServe — you pay only the orchestration fee.
+  </Step>
+  <Step title="Build Your Agent">
+    Configure your agent's system prompt, select your providers, set the language, and define a disposition schema. Takes under 2 minutes from the dashboard.
+  </Step>
+  <Step title="Test with a Webcall">
+    Click **Test Call** in the dashboard to run a browser-based call — no phone number needed. The full ASR → LLM → TTS pipeline runs live.
+  </Step>
+  <Step title="Go Live">
+    Assign a phone number for inbound calls, trigger outbound calls via the REST API, or embed the webcall widget on your website.
+  </Step>
+</Steps>
+
+## Platform Highlights
+
+<Note>
+  SnapServe offers **$5 free credit** on sign-up — no credit card required. That's enough to run hundreds of test calls before you commit to a plan.
+</Note>
+
+| Capability | Detail |
+|---|---|
+| **Latency** | First-word response typically under 1 second on streaming calls |
+| **Languages** | 20+ languages including Hindi, Tamil, Telugu, Kannada, Bengali, and more |
+| **Providers** | Deepgram, Azure, Sarvam (ASR) · OpenAI, Anthropic, Gemini, DeepSeek (LLM) · ElevenLabs, Cartesia, Azure, OpenAI TTS (TTS) · Twilio, Plivo, Vobiz (Telephony) |
+| **Concurrency** | Up to 500 concurrent calls on Production plan; unlimited on Enterprise |
+| **Security** | AES-256-GCM encryption for provider keys; DPDP-compliant data retention |
+| **Pricing** | Usage-based from $0.08/min; $5 free credit on sign-up |

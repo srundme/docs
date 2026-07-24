@@ -1,0 +1,169 @@
+---
+title: "Add a Knowledge Base to Your Voice Agent"
+sidebarTitle: "Knowledge Base"
+description: "Upload documents and text to a SnapServe knowledge base and attach it to agents. Agents retrieve relevant context from your content during live calls."
+---
+
+A knowledge base lets your agent answer questions directly from your own content — product docs, FAQs, pricing guides, policy documents, and more. During a live call, SnapServe performs a real-time search over all attached documents and automatically injects the most relevant excerpts into the LLM context. Your agent gets accurate, grounded answers without hallucinating — drawn straight from the material you provide.
+
+## Creating a Knowledge Source
+
+<Steps>
+  <Step title="Open Knowledge Base">
+    Navigate to **Knowledge Base** in the sidebar and click **New Source**.
+  </Step>
+  <Step title="Name your source">
+    Give the source a descriptive name that reflects its contents — for example, `Product FAQ`, `Support Docs`, or `Pricing Guide`. You'll reference this name when attaching sources to agents.
+  </Step>
+  <Step title="Add your content">
+    Choose how you want to populate the source:
+    - **Paste text** — type or paste content directly into the editor.
+    - **Upload a file** — drag and drop or browse for a PDF, DOCX, TXT, CSV, or MD file.
+
+    You can mix both methods and add more content at any time.
+  </Step>
+  <Step title="Save and index">
+    Click **Save**. SnapServe processes your content and builds a full-text index. Indexing typically completes within a few seconds for most documents.
+  </Step>
+  <Step title="Attach to your agent">
+    Go to your agent's settings page → **Knowledge Sources** → select this source from the list and save. Your agent will now search this source on every call.
+  </Step>
+</Steps>
+
+---
+
+## Supported File Formats
+
+| Format | Notes |
+|--------|-------|
+| **PDF** | Text is extracted automatically; embedded images are ignored. |
+| **DOCX** | Text and heading structure are extracted. |
+| **TXT / MD** | Imported as-is, preserving line breaks and formatting. |
+| **CSV** | Each row is treated as a separate, independently searchable entry. |
+
+<Tip>
+  Break large documents into logical sections — one topic per entry — for better retrieval accuracy. A 50-page manual split by chapter will return much more precise results than a single monolithic upload.
+</Tip>
+
+---
+
+## Adding Entries via API
+
+You can manage knowledge sources programmatically using the SnapServe REST API.
+
+**Create a new knowledge source:**
+
+```bash
+curl -X POST https://api.snapserve.ai/api/knowledge-sources \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Product FAQ",
+    "description": "Frequently asked questions about our product"
+  }'
+```
+
+**Upload a file to a knowledge source:**
+
+```bash
+curl -X POST https://api.snapserve.ai/api/knowledge-sources/upload \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -F "file=@/path/to/faq.pdf" \
+  -F "name=Product FAQ"
+```
+
+**Add an individual text entry to an existing source:**
+
+```bash
+curl -X POST https://api.snapserve.ai/api/knowledge-sources/ks_123/entries \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Refund Policy",
+    "content": "We offer a 30-day money-back guarantee on all plans. To request a refund, contact support@yourcompany.com with your order number."
+  }'
+```
+
+---
+
+## Searching Knowledge
+
+You can query a knowledge source directly to test retrieval quality or build custom integrations.
+
+```bash
+curl -X POST https://api.snapserve.ai/api/knowledge-sources/ks_123/search \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "What is the refund policy?", "limit": 5}'
+```
+
+**Example response:**
+
+```json
+{
+  "results": [
+    {
+      "entryId": "entry_001",
+      "title": "Refund Policy",
+      "content": "We offer a 30-day money-back guarantee on all plans...",
+      "score": 0.94
+    },
+    {
+      "entryId": "entry_042",
+      "title": "Billing FAQ",
+      "content": "Refunds are processed within 5–7 business days...",
+      "score": 0.81
+    }
+  ]
+}
+```
+
+The `score` field reflects full-text relevance ranking. Results are returned in descending order of relevance, with the most pertinent excerpts listed first.
+
+<Note>
+  SnapServe uses **PostgreSQL full-text search (FTS)** for knowledge retrieval — no external vector database is required. Your data stays within the SnapServe infrastructure.
+</Note>
+
+---
+
+## Attaching to Agents
+
+To connect a knowledge source to an agent, include the source IDs in the agent's configuration using the `knowledgeSourceIds` field:
+
+```bash
+curl -X PATCH https://api.snapserve.ai/api/agents/agt_xyz789 \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "knowledgeSourceIds": ["ks_123", "ks_456"]
+  }'
+```
+
+An agent can have **multiple knowledge sources** attached simultaneously. During a call, SnapServe searches all attached sources in parallel and injects the top-k most relevant results into the LLM context window before the model generates a response. This happens in real time without any latency impact to the conversation.
+
+---
+
+## Updating and Deleting Entries
+
+**Update an existing entry:**
+
+```bash
+curl -X PATCH https://api.snapserve.ai/api/knowledge-sources/ks_123/entries/entry_001 \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Refund Policy (Updated)",
+    "content": "We now offer a 60-day money-back guarantee on all annual plans..."
+  }'
+```
+
+**Delete an entry:**
+
+```bash
+curl -X DELETE https://api.snapserve.ai/api/knowledge-sources/ks_123/entries/entry_001 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+<Note>
+  Changes to entries — including updates and deletions — take effect on the **next call**. Any call currently in progress will continue using the previously indexed content.
+</Note>

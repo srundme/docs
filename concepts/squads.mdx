@@ -1,0 +1,136 @@
+---
+title: "Multi-Agent Squads: Orchestrate Specialist AI Agents"
+sidebarTitle: "Squads"
+description: "Squads let you chain multiple SnapServe agents together. A Host Agent greets callers and delegates to Specialist Agents based on intent."
+---
+
+Squads enable **no-code multi-agent delegation** — a powerful pattern where a single phone number connects to a team of specialist AI agents, each an expert in their domain. Your **Host Agent** greets every caller, detects their intent, and seamlessly hands them off to the most appropriate Specialist Agent. The caller experiences one continuous, natural conversation — they never hear hold music or a "transferring you now" announcement.
+
+Use squads to build enterprise-grade IVR replacements, multi-department contact center flows, or layered sales and support experiences — all without writing a single line of routing logic.
+
+---
+
+## Squad Architecture
+
+A squad is composed of up to three tiers of agents:
+
+```
+Inbound Call
+      │
+      ▼
+┌─────────────────────────────────┐
+│         HOST AGENT              │
+│  Greets caller, detects intent  │
+│  "How can I help you today?"    │
+└──────────┬──────────────────────┘
+           │ delegates based on intent
+     ┌─────┼──────────────────────┐
+     ▼     ▼                      ▼
+┌────────┐ ┌──────────┐ ┌──────────────┐
+│Billing │ │ Support  │ │  Scheduling  │
+│ Agent  │ │  Agent   │ │    Agent     │
+└────────┘ └──────────┘ └──────┬───────┘
+                                │ optional
+                                ▼
+                       ┌────────────────┐
+                       │ CLOSING AGENT  │
+                       │ Wrap-up, CSAT  │
+                       └────────────────┘
+```
+
+<CardGroup cols={3}>
+  <Card title="Host Agent" icon="door-open">
+    The entry point for every call. Responsible for the initial greeting, intent detection, and delegation decisions. Write its system prompt to be welcoming and broadly knowledgeable — it routes, not solves.
+  </Card>
+  <Card title="Specialist Agents" icon="user-gear">
+    Domain experts configured independently with their own system prompt, tools, and knowledge bases. Examples: Billing, Level-2 Support, Appointment Scheduling, Sales Qualification. Each agent is tuned specifically for its task.
+  </Card>
+  <Card title="Closing Agent" icon="flag-checkered">
+    Optional final agent that handles post-conversation wrap-up: CSAT collection, appointment confirmations, upsell attempts, or structured call closing. Runs after any specialist completes their task.
+  </Card>
+</CardGroup>
+
+---
+
+## How Delegation Works
+
+When the Host Agent determines that a caller's need falls within a Specialist Agent's domain, SnapServe performs a **seamless agent swap**:
+
+1. The Host Agent's LLM outputs a delegation signal (a phrase or tool call you define in the system prompt).
+2. SnapServe pauses the Host Agent's pipeline and activates the Specialist Agent's pipeline — same call, same audio stream.
+3. The Specialist Agent receives the full conversation context so far, plus the caller's memory profile.
+4. The caller hears the Specialist Agent's greeting immediately — no audible gap, no hold music, no announcement.
+
+From the caller's perspective, it feels like the same voice smoothly shifted to a new topic. Behind the scenes, an entirely different LLM prompt is now driving the conversation.
+
+<Info>
+  All agents in a squad share the same caller memory context. The Specialist Agent automatically receives everything the Host Agent learned — the caller's name, stated issue, and any context from previous calls — from the very first turn.
+</Info>
+
+---
+
+## Creating a Squad
+
+<Steps>
+  <Step title="Create your Specialist Agents">
+    Build and test each Specialist Agent individually. Configure each with its own system prompt, ASR/LLM/TTS settings, tools, knowledge bases, and disposition schema. Verify each agent with a Test Call before assembling the squad.
+  </Step>
+  <Step title="Create your Host Agent">
+    Write the Host Agent's system prompt to describe all available specialists and the phrases or intents that should trigger delegation to each. See the example below. The Host Agent does not need its own tools or knowledge base — its job is routing.
+  </Step>
+  <Step title="Assemble the Squad">
+    Navigate to **Squads → Create Squad**. Select your Host Agent, then add Specialist Agents in the order they should be considered. Optionally add a Closing Agent. Save the squad — it receives its own unique Squad ID.
+  </Step>
+  <Step title="Assign a number or widget">
+    Go to **Phone Numbers** and assign your Squad ID instead of a single Agent ID. Inbound calls to that number now enter the squad. For webcall embed, use the Squad ID in the widget configuration.
+  </Step>
+</Steps>
+
+---
+
+## Delegation in System Prompts
+
+Your Host Agent's system prompt defines exactly when and how to delegate. Here's a practical example:
+
+```text
+You are Maya, the main receptionist for Apex Insurance.
+You greet callers warmly and help route them to the right specialist.
+
+Available specialists:
+- BILLING: Handle billing questions, payment history, invoice disputes
+- SUPPORT: Technical issues, claim status, policy documents
+- SCHEDULING: New appointments, reschedules, cancellations
+
+When you clearly understand what the caller needs, say one of the following
+delegation phrases exactly:
+- "Let me connect you with our billing team."
+- "I'll transfer you to our support specialist now."
+- "Our scheduling agent will help you with that."
+
+Do not attempt to resolve billing, support, or scheduling issues yourself.
+If the caller's need is unclear, ask one clarifying question before delegating.
+```
+
+<Tip>
+  Keep delegation phrases **specific and unambiguous**. The cleaner the trigger phrase, the more reliably SnapServe detects the delegation signal and performs the handoff. Avoid generic phrases like "let me help you" that could appear in non-delegation contexts.
+</Tip>
+
+---
+
+## Squad Routing and Context Passing
+
+When a Specialist Agent completes its task, the squad can:
+
+- **End the call** — if the specialist's system prompt contains an `endCallPhrase`, the call terminates naturally.
+- **Route to the Closing Agent** — configure the Closing Agent as the terminal step in the squad. All specialists transition here on task completion.
+- **Return to the Host Agent** — for complex flows where a caller may need multiple specialists in a single call, configure the specialist to re-delegate back to the Host.
+
+The entire conversation transcript accumulates across all agents and is saved as a single unified call record, including a combined AI summary and merged disposition results.
+
+<Info>
+  Squads share caller memory across all agents in the chain. The Specialist Agent automatically receives the caller context built up by the Host Agent — there's no need to re-ask for the caller's name or issue.
+</Info>
+
+<Tip>
+  Use a Closing Agent to gather post-conversation feedback, confirm next steps, or attempt an upsell before the call ends. A well-written Closing Agent improves CSAT scores and captures structured wrap-up data via dispositions.
+</Tip>

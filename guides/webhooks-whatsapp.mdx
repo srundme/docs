@@ -1,0 +1,228 @@
+---
+title: "Set Up Webhooks and WhatsApp Follow-Ups"
+sidebarTitle: "Webhooks & WhatsApp"
+description: "Configure SnapServe webhooks to receive real-time call events. Use automated WhatsApp follow-up messaging after calls complete."
+---
+
+SnapServe can POST real-time call events to your own server the moment they happen. Use webhooks to trigger automations, update your CRM with call outcomes, log transcripts, or send personalised WhatsApp follow-up messages automatically after every call — all without polling an API or building manual integrations.
+
+---
+
+## Creating a Webhook Endpoint
+
+<Steps>
+  <Step title="Open Webhook Settings">
+    Go to **Settings** → **Webhooks** → **New Endpoint**.
+  </Step>
+  <Step title="Enter your endpoint URL">
+    Paste in your publicly accessible HTTPS URL. SnapServe does not support plain HTTP endpoints — your server must present a valid TLS certificate.
+  </Step>
+  <Step title="Select events to subscribe to">
+    Choose which events this endpoint should receive. You can subscribe to all events or pick a specific subset (e.g., only `call.completed` and `booking.created`).
+  </Step>
+  <Step title="Save and verify">
+    Click **Save**. SnapServe immediately sends a test `ping` event to your endpoint. If your server returns a `2xx` response, the endpoint is confirmed as active.
+  </Step>
+</Steps>
+
+Prefer to manage webhooks in code? Use the API instead:
+
+```bash
+curl -X POST https://api.snapserve.ai/api/webhook-endpoints \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://yourserver.com/webhooks/snapserve",
+    "events": ["call.completed", "disposition.extracted", "booking.created"],
+    "description": "Main CRM integration endpoint"
+  }'
+```
+
+---
+
+## Webhook Events
+
+| Event | When it triggers |
+|-------|----------------|
+| `call.completed` | A call ends normally — agent hung up or caller disconnected. |
+| `call.failed` | A call fails due to no answer, a network error, or a carrier issue. |
+| `call.transferred` | A call is transferred to a human agent. |
+| `disposition.extracted` | Disposition data is available, typically 5–15 seconds after the call ends. |
+| `booking.created` | An appointment is booked during or immediately after a call. |
+| `booking.cancelled` | An existing booking is cancelled. |
+| `callback.scheduled` | A callback request is detected in the call transcript. |
+
+---
+
+## Webhook Payload
+
+Every event delivers a JSON payload to your endpoint. Here's a complete example for a `call.completed` event:
+
+```json
+{
+  "event": "call.completed",
+  "callId": "call_abc123",
+  "agentId": "agt_xyz789",
+  "direction": "outbound",
+  "fromNumber": "+14155550100",
+  "toNumber": "+14155550200",
+  "durationSeconds": 142,
+  "transcript": "Agent: Hello, this is...",
+  "summary": "• Caller expressed interest in the Pro plan. • Requested a demo. • Follow-up booked for Thursday.",
+  "dispositionResult": {
+    "interested": true,
+    "outcome": "booked",
+    "sentiment": "positive"
+  },
+  "startedAt": "2025-06-15T14:23:00Z",
+  "endedAt": "2025-06-15T14:25:22Z"
+}
+```
+
+The `dispositionResult` object is populated when your agent has a disposition schema configured. The fields inside it reflect the custom extraction labels you define — `interested`, `outcome`, and `sentiment` are examples, not fixed field names.
+
+---
+
+## Securing Webhooks
+
+<Warning>
+  Always verify the webhook signature before processing the payload. Never trust an unverified webhook — an attacker could POST fabricated data to your endpoint and trigger unintended automations.
+</Warning>
+
+SnapServe signs every webhook request with an **HMAC-SHA256** signature, computed from the raw request body using your webhook secret. The signature is delivered in the `X-SnapServe-Signature` header.
+
+Here's how to verify it in Node.js:
+
+```javascript
+const crypto = require('crypto');
+
+function verifyWebhook(payload, signature, secret) {
+  const expected = crypto
+    .createHmac('sha256', secret)
+    .update(payload)
+    .digest('hex');
+  return crypto.timingSafeEqual(
+    Buffer.from(signature),
+    Buffer.from(expected)
+  );
+}
+
+// Express.js example
+app.post('/webhooks/snapserve', express.raw({ type: 'application/json' }), (req, res) => {
+  const signature = req.headers['x-snapserve-signature'];
+  const isValid = verifyWebhook(req.body, signature, process.env.WEBHOOK_SECRET);
+
+  if (!isValid) {
+    return res.status(401).send('Invalid signature');
+  }
+
+  const event = JSON.parse(req.body);
+  // Process event...
+  res.sendStatus(200);
+});
+```
+
+Find your webhook secret in **Settings** → **Webhooks** → click your endpoint → **Secret**. Rotate it at any time — SnapServe will use the new secret immediately.
+
+---
+
+## Per-Agent Webhooks
+
+Every agent also has a dedicated `webhookUrl` field. When set, SnapServe fires this URL for every call handled by that specific agent — independently of your global endpoint subscriptions.
+
+```bash
+curl -X PATCH https://api.snapserve.ai/api/agents/agt_xyz789 \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "webhookUrl": "https://yourserver.com/webhooks/agent-specific"
+  }'
+```
+
+Per-agent webhooks are simpler to configure for single-agent setups and are ideal when different agents need to route events to different downstream systems.
+
+---
+
+## WhatsApp Follow-Ups
+
+Automatically send a WhatsApp message to callers after a call ends — no manual follow-up required.
+
+**To configure WhatsApp follow-ups:**
+
+1. Go to your agent's settings → **WhatsApp Follow-Up**.
+2. Connect your **WhatsApp Business API** credentials (API key and phone number ID from Meta Business Manager).
+3. Select or create a **message template** — this must be a pre-approved WhatsApp Business template.
+4. Set your **trigger condition** — for example:
+   - Send only when `dispositionResult.outcome == "booked"`
+   - Send when `dispositionResult.interested == true`
+   - Send on every `call.completed` event
+
+SnapServe evaluates the condition against the disposition data extracted from the call and fires the WhatsApp message automatically if the condition is met. Template variables (like the caller's name or booking time) are populated from the call data.
+
+**Example WhatsApp template with variables:**
+
+```
+Hi {{1}}, thanks for your call with us today! 🎉
+
+Your appointment is confirmed for {{2}}. We'll send a reminder 24 hours before.
+
+Need to reschedule? Use this link: {{3}}
+```
+
+---
+
+## Retries and Reliability
+
+SnapServe guarantees at-least-once delivery for all webhook events. If your endpoint returns a non-`2xx` response or times out, SnapServe retries the delivery using **exponential backoff**:
+
+| Attempt | Delay after previous failure |
+|---------|------------------------------|
+| 1st retry | 1 minute |
+| 2nd retry | 5 minutes |
+| 3rd retry | 30 minutes |
+| 4th retry | 2 hours |
+| 5th retry | 6 hours |
+
+After all retries are exhausted, the delivery is marked as failed. You can view failed deliveries and manually replay them from **Settings** → **Webhooks** → **Delivery Log**.
+
+Design your endpoint to be **idempotent** — use the `callId` field as a deduplication key to safely handle any replayed events.
+
+---
+
+## Managing Webhooks via API
+
+**List all webhook endpoints:**
+
+```bash
+curl https://api.snapserve.ai/api/webhook-endpoints \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+**Get a specific endpoint:**
+
+```bash
+curl https://api.snapserve.ai/api/webhook-endpoints/wh_endpoint_123 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+**Update an endpoint (e.g., change subscribed events):**
+
+```bash
+curl -X PATCH https://api.snapserve.ai/api/webhook-endpoints/wh_endpoint_123 \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "events": ["call.completed", "call.failed", "disposition.extracted", "booking.created"]
+  }'
+```
+
+**Delete an endpoint:**
+
+```bash
+curl -X DELETE https://api.snapserve.ai/api/webhook-endpoints/wh_endpoint_123 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+<Tip>
+  Use `call.completed` combined with `dispositionResult` data to trigger **Zapier**, **Make (formerly Integromat)**, or a custom Node.js server — and push call outcomes straight into HubSpot, Salesforce, Airtable, or any other CRM with zero custom code.
+</Tip>

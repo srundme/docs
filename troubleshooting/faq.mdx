@@ -1,0 +1,250 @@
+---
+title: "Frequently Asked Questions about SnapServe AI"
+sidebarTitle: "FAQ"
+description: "Answers to the most common questions about SnapServe AI — covering setup, billing, latency, providers, languages, and compliance."
+---
+
+Find answers to the most common questions about SnapServe AI — from account setup and provider configuration to billing, latency, and compliance. If you don't find your answer here, reach out to the team directly at [support@snapserve.ai](mailto:support@snapserve.ai).
+
+---
+
+## Getting Started
+
+<AccordionGroup>
+  <Accordion title="Do I need to provide my own API keys?">
+    No — the **Managed plan** includes all provider keys. SnapServe handles your ASR, LLM, and TTS provider access out of the box, so you can deploy your first agent without any third-party accounts.
+
+    If you prefer to use your own provider contracts (for example, to take advantage of existing enterprise pricing or volume commitments), **BYOK (Bring Your Own Keys)** is fully supported. With BYOK, you supply your own API keys and pay only SnapServe's orchestration fee — you are billed directly by your providers for their usage.
+  </Accordion>
+
+  <Accordion title="How long does it take to deploy a voice agent?">
+    You can go from sign-up to your first test call in **under 3 minutes**:
+
+    1. Create your account
+    2. Build an agent using the guided wizard
+    3. Use the built-in **Webcall widget** to make a test call directly in your browser
+
+    Deploying the agent to a real phone number takes an additional **5 minutes** to complete telephony provider webhook configuration (for example, setting the SnapServe webhook URL in your Twilio console).
+  </Accordion>
+
+  <Accordion title="Is there a free trial?">
+    Yes. Every new account receives **$5 free credit** on sign-up — no credit card required.
+
+    That covers approximately **60 minutes of calls** under typical usage. Credits are applied automatically and you can monitor your remaining balance at any time from **Settings → Wallet**.
+  </Accordion>
+
+  <Accordion title="Can I use SnapServe without a phone number?">
+    Yes. The **Webcall widget** lets you embed a fully functional browser-based voice agent on any website or web app without a telephony provider. Callers connect directly through their browser using WebRTC.
+
+    This is also the fastest way to test a new agent — no SIM cards, no provider configuration, no phone required.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Providers & Integration
+
+<AccordionGroup>
+  <Accordion title="Can I mix providers?">
+    Yes — SnapServe's provider architecture is fully modular. You can combine any supported ASR, LLM, and TTS provider independently per agent.
+
+    For example, you might use:
+    - **Deepgram** for ASR (fast, accurate transcription)
+    - **Anthropic Claude** for LLM (nuanced reasoning)
+    - **ElevenLabs** for TTS (highest-quality voice synthesis)
+
+    Every combination is supported. See the [Provider Selection guide](/troubleshooting/best-practices#provider-selection-for-low-latency) for recommended stacks by use case.
+  </Accordion>
+
+  <Accordion title="Can I bring my existing Twilio number?">
+    Yes. To connect an existing Twilio number to SnapServe:
+
+    1. Add your Twilio Account SID and Auth Token as a provider in **Settings → Providers**
+    2. Copy the SnapServe webhook URL shown after saving
+    3. Paste the URL into your Twilio phone number's **Voice webhook** field in the Twilio console
+
+    Inbound calls to your Twilio number will immediately route through SnapServe. Outbound calling is also supported using the same credentials.
+  </Accordion>
+
+  <Accordion title="Do I need separate API keys for each agent?">
+    No. Provider API keys are **workspace-scoped** — you configure them once in **Settings → Providers**, and all agents in your workspace share them automatically.
+
+    You only need to re-enter a key if you rotate it at the provider level, or if you want to use a different key for a specific agent (supported via agent-level provider overrides).
+  </Accordion>
+
+  <Accordion title="What happens if a provider goes down?">
+    You can configure a **secondary/fallback ASR provider** per agent in the agent's Advanced Settings. If the primary ASR provider fails or becomes unavailable, SnapServe automatically routes the call to the fallback provider.
+
+    LLM and TTS failover is currently on the roadmap. In the meantime, SnapServe monitors provider health and you will receive an alert if a connected provider reports degraded availability.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Billing & Usage
+
+<AccordionGroup>
+  <Accordion title="How is billing calculated?">
+    SnapServe charges based on call duration:
+
+    | Duration | Rate |
+    |---|---|
+    | Under 30 seconds | $0.015 flat |
+    | 30 seconds and above | $0.03 / minute (rounded up to the next full minute) |
+
+    **Provider costs are separate** — if you are on the BYOK plan, you are billed by your ASR, LLM, and TTS providers directly. On the Managed plan, provider costs are bundled into SnapServe's per-minute rate.
+
+    You can review a full cost breakdown for any call from the **Call Detail** page in Analytics.
+  </Accordion>
+
+  <Accordion title="When does billing start?">
+    Billing starts the moment the call is **answered** and ends when the call **hangs up**.
+
+    - **Inbound calls** — billing starts when your agent answers
+    - **Outbound calls** — billing starts when the recipient picks up; unanswered or ringing-only calls are **not charged**
+    - **Webcall sessions** — billing starts when the WebRTC connection is established
+  </Accordion>
+
+  <Accordion title="What happens when my wallet hits zero?">
+    - Any **active calls in progress** continue to completion — SnapServe does not drop live calls due to a zero balance
+    - **New calls are blocked** immediately until you add funds
+    - You will receive a low-balance email notification before your wallet reaches zero (configure the threshold in **Settings → Wallet**)
+
+    Enable **autopay** to have your wallet automatically refilled when it drops below your configured threshold, eliminating the risk of service interruption entirely.
+  </Accordion>
+
+  <Accordion title="Can I get an invoice?">
+    Yes. You can download a full transaction history from **Settings → Wallet → Transactions** at any time. Each transaction shows the call ID, duration, cost breakdown, and timestamp.
+
+    **Enterprise customers** receive automated monthly invoices sent to their billing email on file. Contact [sales@snapserve.ai](mailto:sales@snapserve.ai) to set up enterprise billing.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Latency & Performance
+
+<AccordionGroup>
+  <Accordion title="What latency should I expect?">
+    Typical **first-word response latency** (the time from when you stop speaking to when the agent begins speaking) is **under 1 second** on a warm connection.
+
+    The lowest-latency stack available is:
+
+    > **Deepgram Nova-2** (ASR) + **GPT-4o Mini** (LLM) + **Cartesia Sonic 3.5** (TTS)
+
+    This combination achieves approximately **600–800ms warm latency** in US East deployments. Latency increases on the first turn of a cold connection but normalizes quickly thereafter.
+
+    You can monitor per-agent STT, LLM, and TTS latency breakdowns in **Analytics → Agent Performance**.
+  </Accordion>
+
+  <Accordion title="Why is my agent slow on the first turn?">
+    The first turn of a call requires a full LLM round-trip to generate the greeting. You can eliminate this entirely by setting a `greetingMessage` on your agent:
+
+    ```json
+    "greetingMessage": "Hi, this is Aria from Acme Support. How can I help you today?"
+    ```
+
+    When `greetingMessage` is set, the agent plays this pre-configured text immediately when the call connects — **no LLM call is made for the first turn**. This is the single most effective change you can make to improve perceived first-response speed.
+  </Accordion>
+
+  <Accordion title="The caller has to speak twice before the agent responds — why?">
+    This behavior typically indicates that the echo suppression window is capturing too much of the caller's speech before allowing the agent to process it.
+
+    **Steps to resolve:**
+    1. Reduce the `bargeInEndGraceMs` value in **Advanced Agent Settings** — a lower value makes the agent more responsive to shorter pauses
+    2. If the issue only occurs on specific device types (e.g., speakerphones), enable `acousticEchoCancellation` in ASR settings
+    3. Check whether `smart_endpointing` is set correctly for your callers' speaking style — `aggressive` may be overcorrecting
+
+    If the issue persists after adjusting these settings, contact [support@snapserve.ai](mailto:support@snapserve.ai) with the affected call IDs for investigation.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Languages & Indic Support
+
+<AccordionGroup>
+  <Accordion title="Which languages are supported?">
+    SnapServe supports **20+ languages** across its provider ecosystem:
+
+    | Region | Languages |
+    |---|---|
+    | **English** | US, UK, Australian |
+    | **Indic** | Hindi, Tamil, Telugu, Kannada, Malayalam, Bengali, Gujarati, Marathi, Punjabi |
+    | **European** | French, German, Spanish, Portuguese, Italian, Dutch |
+    | **Asian** | Japanese, Korean, Chinese (Mandarin) |
+    | **Middle East** | Arabic |
+
+    Language availability depends on the ASR and TTS provider you select. Sarvam AI provides the most comprehensive Indic language coverage.
+  </Accordion>
+
+  <Accordion title="How do I enable Hindi or Tamil support?">
+    To deploy an agent that speaks and understands Hindi or Tamil:
+
+    1. Add **Sarvam AI** as a provider in **Settings → Providers**
+    2. Set your agent's **ASR provider** to Sarvam Saarika v2.5
+    3. Set the **agent language** to `hi-IN` (Hindi) or `ta-IN` (Tamil)
+    4. Set the **TTS provider** to Sarvam Bulbul
+    5. For the LLM, use **Sarvam 30B or 105B** — these models are trained on Indic language data and outperform general-purpose models for Hindi and Tamil reasoning tasks
+
+    The same pattern applies to other Indic languages. See the full language-to-provider mapping in the [Providers guide](/guides/providers).
+  </Accordion>
+
+  <Accordion title="Does SnapServe support code-switching (mixing languages)?">
+    Yes. **Sarvam's Saarika** ASR models natively support **code-mixed speech** — callers can switch between Hindi and English (or other Indic + English combinations) mid-sentence without any configuration changes.
+
+    This is especially useful for Indian call center deployments where callers naturally blend languages. The model handles transitions seamlessly and transcribes each segment in the appropriate language.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Security & Compliance
+
+<AccordionGroup>
+  <Accordion title="How are provider keys stored?">
+    All API keys stored in SnapServe are **encrypted at rest using AES-256-GCM**. Keys are decrypted in-memory only during active call processing and are never written to logs or call records.
+
+    SnapServe employees cannot view your API keys in plaintext. If you need to rotate a key, update it in **Settings → Providers** — the change takes effect immediately on the next call.
+  </Accordion>
+
+  <Accordion title="Is SnapServe HIPAA compliant?">
+    HIPAA compliance is available on **Enterprise plans** with a signed Business Associate Agreement (BAA).
+
+    If you are building healthcare applications — including appointment scheduling, prescription reminders, or patient intake — contact [sales@snapserve.ai](mailto:sales@snapserve.ai) to discuss your compliance requirements and enable HIPAA-mode features (enhanced audit logging, data residency controls, and BAA execution).
+  </Accordion>
+
+  <Accordion title="How do I comply with DPDP / data deletion requests?">
+    To delete caller memory for a specific phone number, use the following API endpoint:
+
+    ```http
+    DELETE /api/agents/{id}/caller-memory/{phone}/facts/{factId}
+    ```
+
+    This removes a specific stored fact from the caller's memory profile. To delete all facts for a caller, iterate over all `factId` values returned by:
+
+    ```http
+    GET /api/agents/{id}/caller-memory/{phone}/facts
+    ```
+
+    For **bulk deletion** requests (for example, DPDP erasure requests affecting many callers), contact [support@snapserve.ai](mailto:support@snapserve.ai) — the team can process bulk deletions directly on your behalf.
+  </Accordion>
+
+  <Accordion title="Are calls recorded?">
+    Call recording is **optional and configurable per agent**. Recording is disabled by default.
+
+    When enabled:
+    - Recordings are stored **encrypted at rest**
+    - You can access and play back recordings from the **Call Detail** page in Analytics
+    - Recordings are retained for 90 days by default (configurable on Enterprise plans)
+    - You can delete individual recordings from the Call Detail page or via the API
+
+    Ensure your call scripts include appropriate call recording disclosures as required by applicable law in your jurisdiction.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+<Note>
+  For issues not covered here, contact [support@snapserve.ai](mailto:support@snapserve.ai) or join the SnapServe community Slack to get help from the team and other builders.
+</Note>

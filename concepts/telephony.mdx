@@ -1,0 +1,167 @@
+---
+title: "Telephony: Inbound Routing and Outbound Calling"
+sidebarTitle: "Telephony"
+description: "Connect Twilio, Plivo, or Vobiz to SnapServe to route inbound calls to agents and trigger outbound calls. Purchase phone numbers directly from the dashboard."
+---
+
+SnapServe integrates with **Twilio**, **Plivo**, and **Vobiz** to put your AI agents on real phone lines. You supply your provider credentials in **Settings → Providers**, point the provider's webhook URL at SnapServe, and from that moment on every call to your number rings your agent.
+
+SnapServe is a Bring Your Own Key (BYOK) platform — telephony costs (per-minute rates, number rental) are billed directly by your provider, not by SnapServe. SnapServe charges only its orchestration fee per call minute.
+
+---
+
+## Supported Providers
+
+<Note>
+  Webcall (browser) test calls do **not** require a telephony provider. They run over WebSocket and are billed at the same per-minute orchestration rate as phone calls — perfect for testing your agent before going live.
+</Note>
+
+| Provider | Best For | Extra Config JSON |
+|----------|----------|-------------------|
+| **Twilio** | Global PSTN, SIP trunking, SMS | `{"accountSid": "ACxxxxxxxxxx", "fromNumber": "+1xxxxxxxxxx"}` |
+| **Plivo** | Global PSTN, competitive rates | `{"authId": "MAxxxxxxxxxx", "fromNumber": "+1xxxxxxxxxx"}` |
+| **Vobiz** | India-optimized PSTN, local DID numbers | `{"authId": "MA_xxxxxxxxxx", "fromNumber": "+91xxxxxxxxxx"}` |
+
+To connect a provider:
+1. Go to **Settings → Providers → Telephony**.
+2. Select your provider and paste your **Auth Token** (or API Secret for Twilio).
+3. Fill in the **Extra Config** JSON with your Account SID / Auth ID and the `fromNumber` to use for outbound calls.
+4. Save. SnapServe encrypts the token at rest — only the last 4 characters are visible in the UI.
+
+---
+
+## Inbound Call Routing
+
+To route inbound calls, paste your SnapServe webhook URL into your provider's voice webhook setting. Use your agent's unique ID in the query parameter.
+
+| Provider | Voice Webhook URL |
+|----------|-------------------|
+| **Twilio** | `https://api.snapserve.ai/api/webhooks/twilio/voice?agentId={your-agent-id}` |
+| **Plivo** | `https://api.snapserve.ai/api/webhooks/plivo/voice?agentId={your-agent-id}` |
+| **Vobiz** | `https://api.snapserve.ai/api/webhooks/vobiz/voice?agentId={your-agent-id}` |
+
+**Where to configure the webhook in each provider:**
+
+<AccordionGroup>
+  <Accordion title="Twilio" icon="phone">
+    1. Go to [Twilio Console](https://console.twilio.com) → **Phone Numbers → Manage → Active Numbers**.
+    2. Click your number.
+    3. Under **Voice & Fax → A CALL COMES IN**, select **Webhook** and paste the SnapServe URL.
+    4. Set the HTTP method to **HTTP POST**.
+    5. Save.
+  </Accordion>
+
+  <Accordion title="Plivo" icon="phone">
+    1. Go to [Plivo Console](https://console.plivo.com) → **Phone Numbers → Your Numbers**.
+    2. Click your number.
+    3. Under **Voice**, set the **Answer URL** to the SnapServe Plivo webhook URL.
+    4. Set the method to **POST**.
+    5. Save.
+  </Accordion>
+
+  <Accordion title="Vobiz" icon="phone">
+    1. Log in to your Vobiz dashboard.
+    2. Navigate to **DIDs → Manage**.
+    3. Set the **Webhook URL** to the SnapServe Vobiz webhook URL.
+    4. Save. Also configure the **Status Callback** URL: `https://api.snapserve.ai/api/webhooks/vobiz/status`.
+  </Accordion>
+</AccordionGroup>
+
+For **Squads**, replace `agentId` with `squadId` in the webhook URL:
+```
+https://api.snapserve.ai/api/webhooks/twilio/voice?squadId={your-squad-id}
+```
+
+---
+
+## Purchasing Phone Numbers
+
+You can buy phone numbers directly from the SnapServe dashboard without leaving the platform:
+
+<Steps>
+  <Step title="Open Phone Numbers">
+    Navigate to **Phone Numbers** in the sidebar. Click **Browse Available Numbers**.
+  </Step>
+  <Step title="Filter by region">
+    Filter by country, area code, or number type (local, toll-free, mobile). SnapServe queries your connected provider's inventory in real time.
+  </Step>
+  <Step title="Purchase">
+    Select a number and click **Purchase**. The number is provisioned immediately and appears in your active numbers list.
+  </Step>
+  <Step title="Assign an agent">
+    Click **Assign Agent** next to the number and select the agent or squad to handle inbound calls. SnapServe automatically configures the webhook — no manual URL pasting required.
+  </Step>
+</Steps>
+
+<Warning>
+  Numbers are billed monthly by your telephony provider and can be released at any time from the dashboard. **KYC verification may be required** for numbers in regulated regions (India, EU, Australia). SnapServe will prompt you for the required documents during purchase.
+</Warning>
+
+---
+
+## Outbound Calls
+
+Outbound calls require a telephony provider with `fromNumber` configured in Extra Config. Trigger an outbound call via the REST API:
+
+```bash
+curl -X POST https://api.snapserve.ai/api/calls/outbound \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "agentId": "agt_123",
+    "toNumber": "+14155550100"
+  }'
+```
+
+SnapServe dials `toNumber` using the agent's configured telephony provider. When the recipient picks up, your agent starts the conversation with its configured greeting or LLM-generated opener.
+
+**Response:**
+
+```json
+{
+  "callId": "call_abc456",
+  "status": "initiated",
+  "agentId": "agt_123",
+  "toNumber": "+14155550100",
+  "createdAt": "2026-05-20T10:00:00.000Z"
+}
+```
+
+For bulk outbound calling, use [Outbound Campaigns](/guides/outbound-campaigns) — SnapServe manages concurrency, retry logic, and call scheduling automatically.
+
+---
+
+## Call Transfers
+
+Your agent can transfer a live call to a human agent or external SIP address mid-conversation using the **Call Transfer tool**. Enable it in your agent's **Tools** settings.
+
+| Transfer Type | Description |
+|---------------|-------------|
+| **Cold Transfer** | The AI immediately transfers the call to the target number without waiting for the human to pick up. The caller is placed into the human agent's incoming call. |
+| **Warm Transfer** | The AI stays on the line, connects to the human agent, introduces the caller and context, then drops off. Results in the smoothest caller experience. |
+
+To trigger a transfer, your agent's system prompt should include instructions like:
+
+```text
+If the caller asks to speak to a human or requests escalation, use the
+call_transfer tool with target "+18005559999" and transfer_type "warm".
+Brief the human agent on the caller's issue before dropping off.
+```
+
+---
+
+## Latency and Call Quality
+
+SnapServe measures and logs three latency metrics per turn:
+
+| Metric | What It Measures |
+|--------|-----------------|
+| **STT latency** | Time from end-of-speech to transcript available |
+| **LLM latency** | Time from transcript to first LLM token |
+| **TTS first-chunk latency** | Time from LLM response to first audio byte delivered |
+
+Average turn latencies are stored with every call record and visible in call analytics. Use these to tune your provider selection — switching ASR or TTS provider can shave 100–300ms per turn.
+
+<Note>
+  Webcall (browser) test calls do not require a telephony provider. They run over WebSocket and are billed at the same per-minute rate as phone calls. Use webcall to validate your entire ASR → LLM → TTS pipeline before purchasing a phone number.
+</Note>

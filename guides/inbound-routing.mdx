@@ -1,0 +1,201 @@
+---
+title: "Route Inbound Calls to AI Agents with SnapServe"
+sidebarTitle: "Inbound Routing"
+description: "Assign phone numbers to agents and configure inbound call routing. SnapServe handles telephony webhooks for Twilio, Plivo, and Vobiz automatically."
+---
+
+Inbound routing lets you point a real phone number at a SnapServe agent. When someone calls that number, SnapServe picks up instantly, connects the call to your agent's full ASR → LLM → TTS pipeline, and handles the entire conversation in real time — no human in the loop required. You can route different numbers to different agents, giving each business function, language, or campaign its own dedicated AI.
+
+<Tip>
+  Route different phone numbers to different agents — for example, one number for English-language support, another for Hindi, and a third dedicated to inbound sales inquiries. Each number gets its own agent persona, voice, and system prompt.
+</Tip>
+
+---
+
+## Prerequisites
+
+Before configuring inbound routing, make sure you have:
+
+<CardGroup cols={3}>
+  <Card title="Telephony provider" icon="phone">
+    A telephony provider (Twilio, Plivo, or Vobiz) configured in **Settings → Providers** with a valid API key and Extra Config JSON.
+  </Card>
+  <Card title="Phone number" icon="hashtag">
+    A phone number either purchased through SnapServe or ported from your own telephony account.
+  </Card>
+  <Card title="Active agent" icon="robot">
+    An agent with a system prompt, ASR, LLM, and TTS providers configured and toggled active.
+  </Card>
+</CardGroup>
+
+---
+
+## Purchasing a Phone Number
+
+You can purchase phone numbers directly through SnapServe, billed to your wallet.
+
+<Steps>
+  <Step title="Browse available numbers">
+    Go to **Phone Numbers** in the left sidebar and click **Browse Available**.
+  </Step>
+  <Step title="Filter by country and area code">
+    Use the country and area code filters to find numbers that match your target region. SnapServe shows available numbers with their monthly cost and capabilities (voice, SMS).
+  </Step>
+  <Step title="Click Purchase">
+    Click **Purchase** next to the number you want. Review the monthly rental fee before confirming.
+  </Step>
+  <Step title="Confirm the purchase">
+    Confirm the purchase. The monthly fee is deducted from your SnapServe wallet automatically each billing cycle. The number is provisioned immediately.
+  </Step>
+  <Step title="Complete KYC if required">
+    Some regions (particularly outside the US/Canada) require KYC (Know Your Customer) identity verification before a number can be activated. If prompted, complete the KYC flow in **Settings → KYC**. Verification typically takes minutes.
+  </Step>
+</Steps>
+
+---
+
+## Assigning a Number to an Agent
+
+Once you have a number, assign it to the agent that should handle incoming calls.
+
+**Via the dashboard:**
+
+1. Go to **Phone Numbers**.
+2. Click the number you want to assign.
+3. Click **Assign to Agent** and select the target agent from the dropdown.
+4. Click **Save**.
+
+**Via API:**
+
+```bash
+curl -X PATCH https://api.snapserve.ai/api/phone-numbers/PHONE_NUMBER_ID/assign \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"agentId": 42}'
+```
+
+From this point on, any call to that number is automatically routed to the assigned agent. Numbers purchased through SnapServe have webhooks pre-configured — no manual webhook setup is needed.
+
+---
+
+## Configuring Provider Webhooks
+
+If you're using a phone number from **your own** Twilio, Plivo, or Vobiz account (not purchased through SnapServe), you need to manually point the number's voice webhook at SnapServe.
+
+Find your agent ID on the **Agents** page (it appears under the agent name as `#ID`).
+
+<Tabs>
+  <Tab title="Twilio">
+    1. Log in to [console.twilio.com](https://console.twilio.com).
+    2. Go to **Phone Numbers → Manage → Active Numbers**.
+    3. Click the number you want to configure.
+    4. Under **Voice & Fax → A Call Comes In**, set the webhook to:
+
+    ```
+    https://api.snapserve.ai/api/webhooks/twilio/voice?agentId=YOUR_AGENT_ID
+    ```
+
+    5. Set the HTTP method to **HTTP POST**.
+    6. Optionally, set the **Status Callback URL** to:
+
+    ```
+    https://api.snapserve.ai/api/webhooks/twilio/status
+    ```
+
+    7. Click **Save**.
+  </Tab>
+  <Tab title="Plivo">
+    1. Log in to [console.plivo.com](https://console.plivo.com).
+    2. Go to **Phone Numbers → Your Numbers**.
+    3. Click the number you want to configure.
+    4. Set the **Answer URL** to:
+
+    ```
+    https://api.snapserve.ai/api/webhooks/plivo/voice?agentId=YOUR_AGENT_ID
+    ```
+
+    5. Set the HTTP method to **POST**.
+    6. Click **Update**.
+  </Tab>
+  <Tab title="Vobiz">
+    1. Log in to your Vobiz dashboard.
+    2. Navigate to your number configuration.
+    3. Set the voice webhook URL to:
+
+    ```
+    https://api.snapserve.ai/api/webhooks/vobiz/voice?agentId=YOUR_AGENT_ID
+    ```
+
+    4. Optionally configure the status callback:
+
+    ```
+    https://api.snapserve.ai/api/webhooks/vobiz/status
+    ```
+
+    5. Save the configuration.
+  </Tab>
+</Tabs>
+
+<Note>
+  Replace `YOUR_AGENT_ID` in each webhook URL with the numeric ID of the agent you want to handle calls on this number. You can assign different agent IDs to different numbers by using a unique webhook URL per number.
+</Note>
+
+---
+
+## Testing Inbound Routing
+
+After assigning a number and confirming webhook configuration:
+
+1. Call the phone number from any phone.
+2. You should hear your agent's greeting within **2–3 seconds** of the call connecting.
+3. Open the **Calls** tab in the SnapServe dashboard — the call should appear as `in-progress` with live status.
+
+If the call connects but you hear silence, check:
+- The agent's TTS provider key is valid and active.
+- The agent has a greeting message or the LLM provider is configured to generate one.
+- Your wallet has a positive balance.
+
+---
+
+## Inbound Call Logs
+
+All inbound calls are logged automatically. Access them at **Calls → Inbound** in the dashboard.
+
+Each call record contains:
+
+| Field | Description |
+|---|---|
+| **Transcript** | Full turn-by-turn conversation transcript |
+| **AI Summary** | 3-bullet post-call summary generated by the LLM |
+| **Disposition Result** | Structured outcome fields extracted from the transcript |
+| **Duration** | Total call length in seconds |
+| **STT Avg Latency** | Average speech-to-text processing time in milliseconds |
+| **LLM Avg Latency** | Average time from transcript to first LLM token in milliseconds |
+| **TTS Avg Latency** | Average time from LLM response to first audio chunk in milliseconds |
+
+Use these latency metrics to identify pipeline bottlenecks. High STT latency points to your ASR provider; high LLM latency may indicate you need a faster model.
+
+Retrieve call records via API:
+
+```bash
+# List all inbound calls for an agent
+curl "https://api.snapserve.ai/api/calls?agentId=42" \
+  -H "Authorization: Bearer YOUR_API_KEY"
+
+# Get a specific call's details
+curl https://api.snapserve.ai/api/calls/CALL_ID \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+---
+
+## DNC Checking
+
+You can automatically reject or redirect inbound calls from numbers that appear on your DNC (Do-Not-Call) list.
+
+To enable DNC checking for inbound calls:
+
+1. Upload your DNC list via **Settings → DNC List**.
+2. In your agent's settings, configure the **DNC action**: either `reject` (hang up immediately) or `route-to-agent` (handle with a special DNC acknowledgement agent).
+
+When a call arrives from a DNC number, SnapServe applies the configured action before the call is connected to the main agent — so no billable agent time is consumed.
